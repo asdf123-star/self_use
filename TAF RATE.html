@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>TAF 修正考成系統</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+:root{--bg:#f4f6f8;--fg:#1b1f24;--card:#fff;--bd:#d3d8de;--mut:#5d6672;--ac:#1f6feb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161a;--fg:#e6e8eb;--card:#1d2227;--bd:#3a4149;--mut:#98a2ad;--ac:#58a6ff}}
+:root[data-theme="dark"]{--bg:#13161a;--fg:#e6e8eb;--card:#1d2227;--bd:#3a4149;--mut:#98a2ad;--ac:#58a6ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.mut{color:var(--mut);font-size:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>div{flex:1;min-width:280px}
+textarea{width:100%;height:150px;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+input{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;width:70px}
+button{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;margin:6px 6px 0 0}
+.btn{display:inline-block;background:var(--ac);color:#fff;border-radius:6px;padding:7px 14px;margin:6px 6px 0 0;text-decoration:none;font-size:13px;white-space:nowrap}
+button.s{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+.sc{display:flex;gap:10px;flex-wrap:wrap}.sc div{flex:1;min-width:100px;text-align:center;border:1px solid var(--bd);border-radius:8px;padding:8px}
+.sc b{display:block;font-size:22px}
+.w{overflow-x:auto}table{border-collapse:collapse;font-size:12px;white-space:nowrap}
+th,td{border:1px solid var(--bd);padding:3px 6px;text-align:center}th{background:var(--bg)}
+.bad{color:#d1242f;font-weight:700}.ok{color:#1a7f37}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:12px}
+.cc{background:#fff;color:#222;border:1px solid var(--bd);border-radius:8px;padding:8px}
+.lg span{display:inline-block;padding:1px 8px;margin-right:4px;color:#000;border-radius:3px;font-size:12px}
+@media(max-width:560px){.g{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>✈ 機場天氣預報（TAF）修正考成系統</h1>
+<div class="mut">依「改TAF用」Excel 六級等級表：風向、風速、能見度、天氣現象、雲量、雲高逐小時比對 TAF 與 METAR/SPECI，每差 1 級扣 1 格。</div>
+<div class="card" style="margin-top:12px"><h2>⓪ 從 Ogimet 匯入</h2>測站 <select id="icao" onchange="lk()"><option value="RCSS">RCSS 松山</option><option value="RCMQ">RCMQ 清泉崗</option><option value="RCNN">RCNN 臺南</option><option value="RCYU">RCYU 花蓮</option><option value="RCKU">RCKU 嘉義</option><option value="RCTP">RCTP 桃園</option></select> 日期(UTC) <input type="date" id="dt" style="width:140px" onchange="lk()"> TAF 發布時段 <select id="hz" onchange="lk()"><option>00</option><option>06</option><option>12</option><option>18</option></select>Z<div style="margin-top:8px"><a id="lnk" class="btn" target="_blank" rel="noopener noreferrer">開啟 Ogimet ↗</a><button class="s" onclick="cp()">複製網址</button></div><input id="url" readonly onclick="this.select()" style="width:100%;box-sizing:border-box;margin-top:6px;font-size:11px"><div class="mut">查詢範圍＝該時段起 24 小時（METAR+TAF）。若點按鈕出現空白頁，請按「複製網址」貼到瀏覽器新分頁。開啟後全選頁面文字複製，貼到下方，按「解析匯入」：自動分離 METAR／TAF，並選出該日該時段發布的 TAF，分析其起算 24 小時。日期預設為前一日。</div><textarea id="og" style="height:90px" placeholder="貼上 Ogimet 頁面文字"></textarea><br><button onclick="impOg()">解析匯入並評分</button></div>
+<div class="card"><div class="row">
+<div><h2>① METAR（每行一則）</h2><textarea id="metar" placeholder="METAR RCTP 040800Z 04022KT 4500 -RA SCT008 BKN012 17/15 Q1020="></textarea></div>
+<div><h2>② TAF</h2><textarea id="taf" placeholder="TAF RCTP 040600Z 0408/0420 05015KT 6000 -RA BKN015 BECMG ..."></textarea></div></div>
+
+<button onclick="run()">開始評分</button><button class="s" onclick="sample()">載入範例</button>
+<div id="msg" class="mut" style="margin-top:6px"></div></div>
+<div id="out" hidden>
+<div class="card"><h2>考成結果</h2><div class="sc" id="sc"></div><p id="adv"></p>
+<button class="s bx" id="bcsv" onclick="expCSV()">匯出評分 CSV</button><button class="s bx" onclick="expPNG()">匯出對照圖 PNG</button><button class="s bx" onclick="expXLSX()">匯出 Excel (xlsx)</button></div>
+<div class="card"><h2>逐時預報／觀測對照圖</h2><div class="lg">黑實線＝預報　黑虛線＝BECMG 轉變期間／TEMPO　<span style="background:#fff;color:#e00;border:1px solid #e00">紅線</span>＝觀測　<span style="background:#ff5c5c">紅格</span>＝差距格數　NA＝無資料</div><div class="w" style="background:#fff;border:1px solid var(--bd);margin-top:6px"><div id="gr"></div></div></div>
+<div class="card"><details><summary><b>逐時明細表（點擊展開／收合）</b></summary><div class="w"><table id="tb"></table></div>
+<div class="mut">紅底列＝00~30 分內無 SPECI 且無整點 METAR，該時次不計分。</div></details></div></div>
+<div class="card mut"><b>評分規則</b><br>
+範圍：選定日期與發布時段（00/06/12/18Z）起算 24 小時逐時比對（例：23日00Z → 23日00Z～23Z）；評分預報預設含 FM／BECMG／TEMPO：觀測與任一條預報線（實線或虛線）同級即不扣，否則取最接近的一條計差距格，可改選「僅基本群」；PROB 不計。天氣現象：能見度 ≥5000 m 且未報天氣時視為 N；變化群只報能見度或天氣時，兩者都會畫出（例如 TEMPO 只報 6000 → 能見度與天氣 N 都畫虛線）。<br>
+觀測選取：每小時取 00～30 分內的 SPECI（多筆取天氣等級最高者，同級取最接近 30 分者）；無 SPECI 則用整點(00分) METAR；兩者皆無 → 該時次標紅、不計分。<br>
+等級（差 1 級＝1 格）：風速 0~4/5~12/13~20/21~25/26~35/36~45 kt；能見度 9100~9999/6100~9000/3300~6000/1700~3200/900~1600/0~800 m；天氣 N/HZ/BR/FG/RA/TS（DZ·SN·GR 視同 RA，FU·DU 視同 HZ，VCTS·VCSH 視為無）；雲量 N1 FEW2 SCT3 BKN5 OVC6；雲高 ≥110/51~100/21~50/11~20/6~10/0~5（百呎）＝1~6。風速不含陣風。<br>
+風向：八方位（340-020、030-060、070-110、120-150、160-200、210-240、250-290、300-330），差幾個方位扣幾格（環狀取最短）；觀測風速等級 1 不計；觀測風速等級 ≥2 且觀測或預報為 VRB，扣 4 格（我的假設：「全扣」＝最大方位差 4）。<br>
+雲量、雲高各自比較、各自扣格：雲量依等級（N1 FEW2 SCT3 BKN5 OVC6）；雲高＝雲幕（BKN/OVC）高度，無雲幕（FEW/SCT）時以最底層雲高代替（例：FEW018 SCT200 的雲高為 018）。<br>
+對照圖：橫軸為時間，左側依序為風速、風向、能見度、天氣現象、雲量、雲高，等級 1 在上；黑線＝預報（BECMG 期間舊等級實線、新等級虛線，期間結束後新等級改實線；TEMPO 時段內以虛線另畫，不影響原實線；起訖時刻皆含），紅線＝觀測，同格多線上下錯開；實線與相鄰時次同級才連線、不同級不連；紅格＝預報與觀測間的差距格；風向列：預報固定在第 1 級，觀測位置＝1＋方位差（差 0~4）；無資料標 NA。<br>
+總分＝100 − 總差距格數 × 0.15（最低 0）。</div>
+</main>
+<script>
+async function getDL(){try{if(window.claude&&typeof claude.use=='function'){const d=await claude.use('downloads');if(d)return d}}catch(e){}
+ return{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}}}
+const $=s=>document.querySelector(s),COL=['','#9999FF','#00B0F0','#92D050','#FFFF00','#FFC000','#FF0000'];
+const lv=(v,t)=>{for(let i=0;i<t.length;i++)if(v<=t[i])return i+1;return t.length+1};
+const visL=v=>v>=9100?1:v>=6100?2:v>=3300?3:v>=1700?4:v>=900?5:6;
+const hL=h=>h>=110?1:h>=51?2:h>=21?3:h>=11?4:h>=6?5:6;
+const AM={OVC:6,VV:6,BKN:5,SCT:3,FEW:2,CLR:1};
+function wxL(s){if(/TS/.test(s)&&!/VCTS/.test(s))return 6;if(/RA|DZ|SN|GR/.test(s)&&s!='VCSH')return 5;if(/FG/.test(s))return 4;if(/BR/.test(s))return 3;if(/HZ|FU|DU/.test(s))return 2;return 1}
+function elems(tk){const p={};let m;for(const t of tk){
+ if(m=t.match(/^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$/)){p.dir=m[1]=='VRB'?'VRB':+m[1];p.spd=+m[2];p.gst=m[3]?+m[3]:null}
+ else if(t=='CAVOK'){p.vis=9999;p.wx=[];p.cl=[]}
+ else if(/^\d{4}$/.test(t)&&p.vis==null)p.vis=+t;
+ else if(m=t.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)/)){(p.cl=p.cl||[]).push({a:m[1],h:m[2]=='///'?0:+m[2]})}
+ else if(/^(NSC|SKC|CLR)$/.test(t))p.cl=[];
+ else if(t=='NSW')p.wx=[];
+ else if(/^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)*(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*$/.test(t)&&/^(\+|-|VC)?(TS|SH|DZ|RA|SN|GR|BR|FG|FU|DU|HZ|BC|MI|FZ)/.test(t))(p.wx=p.wx||[]).push(t)}
+ return p}
+function ev(s){const cl=s.cl||[],cg=cl.filter(c=>AM[c.a]>=5).map(c=>c.h),lo=cl.filter(c=>c.a!='CLR').map(c=>c.h);
+ const ceil=cg.length?Math.min(...cg):null,H=ceil!=null?ceil:(lo.length?Math.min(...lo):999),spd=s.spd??0,vis=s.vis??9999,wx=(s.wx||[]).join(' ');
+ const aL=Math.max(1,...cl.map(c=>AM[c.a])),o={dir:s.dir,spd,gst:s.gst,vis,wx,ceil,aL,hL:hL(H),sL:lv(spd,[4,12,20,25,35]),vL:visL(vis),wL:wxL(wx)};
+ o.kL=ceil!=null?o.hL:aL;o.cl=cl.map(c=>c.a+String(c.h).padStart(3,'0')).join(' ')||'NSC';
+ o.w=(s.dir==='VRB'?'VRB':String(s.dir??0).padStart(3,'0'))+'/'+spd+(s.gst?'G'+s.gst:'');return o}
+const skyD=(o,f)=>o.ceil==null&&f.ceil==null?Math.abs(o.aL-f.aL):Math.abs(o.hL-f.hL);
+const sec=d=>{d%=360;return d>=340||d<=20?0:d<=60?1:d<=110?2:d<=150?3:d<=200?4:d<=240?5:d<=290?6:7};
+const secD=(a,b)=>{const x=Math.abs(sec(a)-sec(b));return Math.min(x,8-x)};
+function parseMetar(t){const r=[];for(const ln of t.split('\n')){const m=ln.match(/\b[A-Z]{4}\s+(\d{2})(\d{2})(\d{2})Z\b(.*)/);if(!m)continue;
+ let tk=m[4].split(/\s+/).filter(Boolean);const i=tk.findIndex(x=>/^(RMK|NOSIG|BECMG|TEMPO)$/.test(x));if(i>=0)tk=tk.slice(0,i);
+ const td=tk.find(x=>/^M?\d{2}\/M?\d{2}$/.test(x));r.push({d:+m[1],h:+m[2],mm:+m[3],sp:/SPECI/.test(ln.slice(0,m.index)),p:elems(tk),T:td?+td.split('/')[0].replace('M','-'):null})}return r}
+function parseTAF(txt){const T=txt.replace(/=/g,' ').trim().split(/\s+/),i=T.findIndex(t=>/^\d{4}\/\d{4}$/.test(t));if(i<0)return null;
+ const[a,b]=T[i].split('/'),v={d0:+a.slice(0,2),h0:+a.slice(2),d1:+b.slice(0,2),h1:+b.slice(2)};
+ const rel=(d,h)=>((d-v.d0+31)%31)*24+h;v.s=v.h0;v.e=rel(v.d1,v.h1);v.rel=rel;
+ const G=[{type:'BASE',t:[]}];let g=G[0],m;
+ for(const t of T.slice(i+1)){
+  if(m=t.match(/^FM(\d{2})(\d{2})\d{2}$/)){g={type:'FM',s:rel(+m[1],+m[2]),t:[]};G.push(g)}
+  else if(/^(BECMG|TEMPO)$/.test(t)){if(g.type=='PROB'&&g.pend)continue;g={type:t,t:[],pend:1};G.push(g)}
+  else if(/^PROB\d\d$/.test(t)){g={type:'PROB',t:[],pend:1};G.push(g)}
+  else if(g.pend&&(m=t.match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/))){g.s=rel(+m[1],+m[2]);g.e=rel(+m[3],+m[4]);g.pend=0}
+  else if(!/^T[XN]\d/.test(t))g.t.push(t)}
+ v.G=G.map(x=>({...x,p:elems(x.t)}));return v}
+const mg=(a,b)=>{const o={...a,...b};if(b.vis!=null&&b.wx===undefined&&b.vis>=5000)o.wx=[];return o};
+function fState(v,h){let s=v.G[0].p;const E=[];v.G.forEach(g=>{if(g.type=='FM'&&g.s<=h)E.push([g.s,g.p]);if(g.type=='BECMG'&&g.e<h)E.push([g.e,g.p])});E.sort((a,b)=>a[0]-b[0]).forEach(e=>s=mg(s,e[1]));return s}
+const ALL={spd:1,vis:1,wx:1,cl:1};
+function cand(e,d,has){return{d,has,sL:e.sL,dir:e.dir,vL:e.vL,wL:e.wL,aL:e.aL,hL:e.hL,ceil:e.ceil}}
+function cands(v,h){const me=ev(fState(v,h)),A=[cand(me,0,ALL)];
+ v.G.forEach(g=>{if((g.type=='BECMG'||g.type=='TEMPO')&&g.s<=h&&h<=g.e){const p=g.p,q=ev(p),vv=p.vis!=null?p.vis:me.vis,vw=p.vis!=null||p.wx!=null,c=cand(q,1,{spd:p.spd!=null,cl:p.cl!=null,vis:vw,wx:vw});
+  c.vL=p.vis!=null?q.vL:me.vL;c.wL=p.wx!=null?q.wL:(vv>=5000?1:me.wL);A.push(c)}});return A}
+function linesOf(A){const f={spd:[],dir:[],vis:[],wx:[],amt:[],hgt:[]};A.forEach(c=>{if(c.has.spd){f.spd.push({l:c.sL,d:c.d});f.dir.push({l:1,d:c.d})}if(c.has.vis)f.vis.push({l:c.vL,d:c.d});if(c.has.wx)f.wx.push({l:c.wL,d:c.d});if(c.has.cl){f.amt.push({l:c.aL,d:c.d});f.hgt.push({l:c.hL,d:c.d})}});return f}
+function score(eo,S){const best=(f,g)=>{let b=null;S.forEach(c=>{if(g(c)){const d=f(c);if(!b||d[0]<b[0])b=d}});return b};
+ const sp=best(c=>[Math.abs(eo.sL-c.sL),c.sL],c=>c.has.spd),vi=best(c=>[Math.abs(eo.vL-c.vL),c.vL],c=>c.has.vis),wx=best(c=>[Math.abs(eo.wL-c.wL),c.wL],c=>c.has.wx),
+ dr=eo.sL>=2?best(c=>[(eo.dir==='VRB'||c.dir==='VRB'||typeof eo.dir!='number'||typeof c.dir!='number')?4:secD(eo.dir,c.dir)],c=>c.has.spd):null,
+  sk=best(c=>{const a=Math.abs(eo.aL-c.aL),h=Math.abs(eo.hL-c.hL);return[a+h,c.aL,c.hL,a,h]},c=>c.has.cl);
+ return{dg:dr?dr[0]:null,d:[sp[0],vi[0],wx[0],sk[3],sk[4]],rf:{spd:sp[1],vis:vi[1],wx:wx[1],amt:sk[1],hgt:sk[2]}}}
+let R=null;
+function fmtTAF(){const t=$('#taf').value.replace(/=/g,' ').trim().split(/\s+/).filter(Boolean);if(!t.length)return;let o='',p='';t.forEach(x=>{o+=(/^(FM\d{6}|BECMG|TEMPO|PROB\d\d)$/.test(x)&&!/^PROB\d\d$/.test(p)&&o?'\n':(o?' ':''))+x;p=x});$('#taf').value=o+'='}
+function run(){fmtTAF();const msg=$('#msg');msg.textContent='';const v=parseTAF($('#taf').value),M=parseMetar($('#metar').value);
+ if(!v){msg.textContent='找不到 TAF 有效時段（例如 0408/0420），請檢查 TAF。';return}
+ if(!M.length){msg.textContent='找不到 METAR 報文。';return}
+ const[Y,Mo,D]=$('#dt').value.split('-').map(Number),H=+$('#hz').value,mode='all',rows=[],bp=v.G[0].p;
+ for(let k=0;k<24;k++){const t=new Date(Date.UTC(Y,Mo-1,D,H+k)),dd=t.getUTCDate(),hh=t.getUTCHours(),lab=String(dd).padStart(2,'0')+'/'+String(hh).padStart(2,'0'),rh=v.rel(dd,hh),A=cands(v,rh),fl=linesOf(A);
+  const S=mode=='base'?[cand(ev(bp),0,ALL)]:A,ef=mode=='base'?ev(bp):ev(fState(v,rh)),hr=M.filter(m=>m.d==dd&&m.h==hh);
+  const sp=hr.filter(m=>m.sp&&m.mm<=30).map(m=>({m,e:ev(m.p)})).sort((a,b)=>b.e.wL-a.e.wL||Math.abs(a.m.mm-30)-Math.abs(b.m.mm-30));
+  const ob=sp.length?sp[0].m:(hr.find(m=>!m.sp&&m.mm==0)||null);
+  if(!ob){rows.push({lab,dd,hh,fl,err:1});continue}
+  const eo=ev(ob.p),z=score(eo,S);
+  rows.push({lab,dd,hh,fl,eo,ef,dg:z.dg,d:z.d,rf:z.rf,g:(z.dg||0)+z.d.reduce((a,b)=>a+b,0),ty:(ob.sp?'SPECI ':'METAR ')+String(ob.mm).padStart(2,'0'),temp:ob.T})}
+ if(!rows.some(r=>r.eo)){msg.textContent='選定時段內沒有可用的 METAR/SPECI，請確認日期、時段與貼上的資料。';return}
+ R={rows};render()}
+function render(){const rows=R.rows,ok=rows.filter(r=>r.eo),er=rows.filter(r=>r.err);
+ const sum=i=>ok.reduce((a,r)=>a+(i<0?(r.dg||0):r.d[i]),0),G=[['風向',sum(-1)],['風速',sum(0)],['能見度',sum(1)],['天氣現象',sum(2)],['雲量',sum(3)],['雲高',sum(4)]],tot=G.reduce((a,x)=>a+x[1],0),score=Math.max(0,100-tot*0.15);
+ R.G=G;R.tot=tot;R.score=score;
+ $('#sc').innerHTML=`<div>總分<b class="${score<80?'bad':'ok'}">${score.toFixed(2)}</b></div><div>總差距格數<b>${tot}</b></div>`+G.map(x=>`<div>${x[0]}<b>${x[1]}</b>格</div>`).join('')+`<div>有效時次<b>${ok.length}/24</b></div>`;
+ $('#adv').innerHTML=er.length?`<span class="bad">⚠ ${er.length} 個時次缺資料（NA，不計分）：${er.map(r=>r.lab+'Z').join('、')}</span>`:'<span class="ok">24 個時次資料齊全。</span>';
+ const c=(t,l)=>`<td style="background:${COL[l]};color:#000">${t}</td>`,x=n=>`<td class="${n>0?'bad':''}">${n==null?'—':n}</td>`;
+ let h='<tr><th rowspan=2>時間(日/時Z)</th><th rowspan=2>採用觀測</th><th colspan=4>觀測</th><th colspan=4>評分用預報</th><th colspan=6>差距格數</th><th rowspan=2>合計</th></tr><tr>'+['風','能見','天氣','天空','風','能見','天氣','天空','風向','風速','能見','天氣','雲量','雲高'].map(t=>`<th>${t}</th>`).join('')+'</tr>';
+ rows.forEach(r=>{if(r.err){h+=`<tr style="background:#ffd6d6;color:#a40000;font-weight:700"><td>${r.lab}</td><td colspan=16>NA：00~30 分內無 SPECI，亦無整點 METAR（不計分）</td></tr>`;return}
+  const o=r.eo,f=r.ef;
+  h+=`<tr><td>${r.lab}</td><td>${r.ty}</td>${c(o.w,o.sL)}${c(o.vis,o.vL)}${c(o.wx||'—',o.wL)}${c(o.cl,o.kL)}${c(f.w,f.sL)}${c(f.vis,f.vL)}${c(f.wx||'—',f.wL)}${c(f.cl,f.kL)}${x(r.dg)}${x(r.d[0])}${x(r.d[1])}${x(r.d[2])}${x(r.d[3])}${x(r.d[4])}<td><b>${r.g}</b></td></tr>`});
+ $('#tb').innerHTML=h;$('#out').hidden=false;grid();
+}
+const BK=[['風速','spd',['0~4','5~12','13~20','21~25','26~35','36~45']],['風向','dir',['預報方位','差1方位','差2方位','差3方位','差4方位']],['能見度','vis',['9100~9999','6100~9000','3300~6000','1700~3200','0900~1600','0000~0800']],['天氣現象','wx',['N','HZ','BR','FG','RA','TS']],['雲量','amt',['N','FEW','SCT','','BKN','OVC']],['雲高','hgt',['H≧110,CLR','100≧H≧51','50≧H≧21','20≧H≧11','10≧H≧06','05≧H≧0']]];
+const rg=(a,b)=>{const o=[],s=b>a?1:-1;for(let l=a+s;s>0?l<=b:l>=b;l+=s)o.push(l);return o};
+function model(){return R.rows.map(r=>{const L={},red={},na=!r.eo;BK.forEach(b=>{const q={};r.fl[b[1]].forEach(z=>{if(!q[z.l]||(q[z.l].d&&!z.d))q[z.l]={...z,c:'k'}});L[b[1]]=Object.values(q);red[b[1]]=[]});
+ if(r.eo){const o=r.eo,ob=(k,l)=>l!=null&&L[k].push({l,d:0,c:'r'});
+  ob('spd',o.sL);ob('dir',r.dg==null?null:1+r.dg);ob('vis',o.vL);ob('wx',o.wL);ob('amt',o.aL);ob('hgt',o.hL);
+  red.spd=rg(r.rf.spd,o.sL);red.dir=rg(1,1+(r.dg||0));red.vis=rg(r.rf.vis,o.vL);red.wx=rg(r.rf.wx,o.wL);
+  red.amt=rg(r.rf.amt,o.aL);red.hgt=rg(r.rf.hgt,o.hL)}
+ return{r,L,red,na}})}
+function grid(){const cols=model(),cw=34,rh=20,W0=190,H0=36;R.M=cols;let y=H0;const pos={};BK.forEach(b=>{pos[b[1]]=y;y+=b[2].length*rh});
+ const Wd=W0+24*cw,Ht=y,T=(x,y,t,o='')=>`<text x="${x}" y="${y}" text-anchor="middle" ${o}>${t}</text>`;
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Ht}" viewBox="0 0 ${Wd} ${Ht}" font-family="Microsoft JhengHei,Noto Sans TC,sans-serif" font-size="11"><rect width="${Wd}" height="${Ht}" fill="#fff"/>`;
+ s+=`<rect x="0" y="0" width="${W0}" height="${H0}" fill="#dee2e6" stroke="#999"/>`+T(32,22,'項目','font-weight="bold"')+T(82,22,'級','font-weight="bold"')+T(140,22,'範圍','font-weight="bold"');
+ cols.forEach((m,i)=>{const o=m.r.eo,f=m.r.ef,tip=m.na?'NA':`${m.r.ty} ${o.w} ${o.vis}m ${o.wx||'-'} ${o.cl} ｜評分預報 ${f.w} ${f.vis}m ${f.wx||'-'} ${f.cl}`;
+  s+=`<rect x="${W0+i*cw}" y="0" width="${cw}" height="${H0}" fill="#dee2e6" stroke="#999"><title>${m.r.lab}Z ${tip}</title></rect>`+T(W0+i*cw+cw/2,14,m.r.dd+'日','font-size="9" fill="#555"')+T(W0+i*cw+cw/2,29,String(m.r.hh).padStart(2,'0')+'Z','font-weight="bold"')});
+  BK.forEach(b=>{const k=b[1],n=b[2].length,y0=pos[k],sy={};
+  s+=`<rect x="0" y="${y0}" width="64" height="${n*rh}" fill="#f1f3f5" stroke="#555"/>`+T(32,y0+n*rh/2+4,b[0],'font-weight="bold"');
+  b[2].forEach((t,j)=>{const yy=y0+j*rh;s+=`<rect x="64" y="${yy}" width="36" height="${rh}" fill="#f8f9fa" stroke="#ccc"/>`+T(82,yy+14,j+1)+`<rect x="100" y="${yy}" width="90" height="${rh}" fill="#f8f9fa" stroke="#ccc"/><text x="104" y="${yy+14}" font-size="10">${t}</text>`;
+   cols.forEach((m,i)=>{s+=`<rect x="${W0+i*cw}" y="${yy}" width="${cw}" height="${rh}" fill="${m.na?'#e3e3e3':m.red[k].includes(j+1)?'#ff5c5c':'#fff'}" fill-opacity="${m.red[k].includes(j+1)?.7:1}" stroke="#ccc"/>`})});
+  cols.forEach((m,i)=>{if(m.na)s+=T(W0+i*cw+cw/2,y0+14,'NA','font-weight="bold" fill="#c00" font-size="10"');
+   const g={};m.L[k].forEach(z=>(g[z.l]=g[z.l]||[]).push(z));
+   Object.keys(g).forEach(l=>{const a=g[l].sort((p,q)=>(p.c=='r')-(q.c=='r')||p.d-q.d);a.forEach((z,j)=>{const yy=y0+(l-1)*rh+(z.c=='r'?.7:.3)*rh,x1=W0+i*cw+3,x2=W0+(i+1)*cw-3;
+    s+=`<line x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}" stroke="${z.c=='r'?'#e00':'#000'}" stroke-width="${z.c=='r'?2.2:1.8}"${z.d?' stroke-dasharray="5 3"':''}/>`;
+    if(!z.d)(sy[i]=sy[i]||{})[z.c+l]=yy})})});
+  s+=`<rect x="0" y="${y0}" width="${Wd}" height="${n*rh}" fill="none" stroke="#333" stroke-width="1.5"/>`;
+  for(let i=1;i<24;i++){const A=sy[i-1]||{},B=sy[i]||{};Object.keys(B).forEach(q=>{if(A[q]!=null)s+=`<line x1="${W0+i*cw-3}" x2="${W0+i*cw+3}" y1="${A[q]}" y2="${B[q]}" stroke="${q[0]=='r'?'#e00':'#000'}" stroke-width="${q[0]=='r'?2.2:1.8}"/>`})}});
+ $('#gr').innerHTML=s+'</svg>'}
+async function expPNG(){const dl=await getDL();if(!dl){alert('此環境不支援下載');return}
+ const svg=$('#gr svg'),w=+svg.getAttribute('width'),h=+svg.getAttribute('height'),img=new Image();
+ img.onload=()=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(2,2);g.drawImage(img,0,0);c.toBlob(b=>dl.save({filename:'TAF_grid.png',data:b}).catch(()=>{}))};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))}
+async function expXLSX(){const dl=await getDL();if(!dl||!window.ExcelJS){alert('此環境不支援 xlsx 匯出');return}
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('TAF考成'),cols=R.M,fl=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),ct={horizontal:'center',vertical:'middle'};
+ ws.getColumn(1).width=10;ws.getColumn(2).width=5;ws.getColumn(3).width=14;for(let i=0;i<24;i++)ws.getColumn(4+i).width=6.5;
+ const hd=ws.addRow(['項目','級','範圍',...cols.map(m=>m.r.lab+'Z')]);hd.eachCell(c=>{c.fill=fl('FFDEE2E6');c.font={bold:true};c.alignment=ct});
+ BK.forEach(b=>{const k=b[1],r0=ws.rowCount+1;b[2].forEach((t,j)=>{const row=ws.addRow([j==0?b[0]:'',j+1,t]);row.getCell(1).alignment=ct;
+  cols.forEach((m,i)=>{const c=row.getCell(4+i),ls=m.L[k].filter(z=>z.l==j+1);c.alignment=ct;
+   if(m.na)c.fill=fl('FFE3E3E3');if(m.red[k].includes(j+1))c.fill=fl('FFFF7B7B');
+   if(ls.length)c.value={richText:ls.map(z=>({text:z.d?'╌':'━',font:{bold:true,color:{argb:z.c=='r'?'FFE00000':'FF000000'}}}))};
+   else if(m.na&&j==0)c.value={richText:[{text:'NA',font:{bold:true,color:{argb:'FFCC0000'}}}]}})});
+  ws.mergeCells(r0,1,ws.rowCount,1)});
+ ws.addRow([]);ws.addRow(['總格數',R.tot]);ws.addRow(['總分',+R.score.toFixed(2)]);ws.addRow(['說明','黑＝預報（╌虛線＝BECMG轉變期/TEMPO），紅＝觀測，紅底格＝差距格數，NA＝無資料']);
+ ws.views=[{state:'frozen',xSplit:3,ySplit:1}];
+ const buf=await wb.xlsx.writeBuffer();dl.save({filename:'TAF_考成.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}).catch(()=>{})}
+async function expCSV(){const dl=await getDL();if(!dl)return;
+ const h='時間,採用觀測,觀測風,觀測能見,觀測天氣,觀測天空,預報風,預報能見,預報天氣,預報天空,風向格,風速格,能見格,天氣格,雲量格,雲高格,合計\n';
+ const b='\ufeff'+h+R.rows.map(r=>r.err?[r.lab,'NA(不計分)'].join(','):[r.lab,r.ty,r.eo.w,r.eo.vis,r.eo.wx,r.eo.cl,r.ef.w,r.ef.vis,r.ef.wx,r.ef.cl,r.dg??'',...r.d,r.g].join(',')).join('\n')+'\n總格數,'+R.tot+'\n總分,'+R.score.toFixed(2);
+ dl.save({filename:'TAF_score.csv',data:b}).catch(()=>{})}
+async function fetchWx(){const id=$('#icao').value.trim().toUpperCase(),u=k=>`https://aviationweather.gov/api/data/${k}?ids=${id}&format=raw`;
+ try{const[m,t]=await Promise.all([fetch(u('metar')+'&hours=30'),fetch(u('taf'))].map(p=>p.then(r=>{if(!r.ok)throw 0;return r.text()})));$('#metar').value=m.trim();$('#taf').value=t.trim();run()}
+ catch(e){$('#msg').textContent='此頁面環境禁止連外抓取（或對方不允許跨網域）。請從 aviationweather.gov / 內部系統複製 METAR、TAF 貼上，或將本頁另存後於本機開啟再試。'}}
+async function cp(){const u=$('#lnk').href;try{await navigator.clipboard.writeText(u);$('#msg').textContent='已複製網址，請貼到新分頁開啟。'}catch(e){$('#url').select();$('#msg').textContent='請在下方網址框按 Ctrl+C 複製。'}}
+function lk(){const[Y,Mo,D]=$('#dt').value.split('-').map(Number),H=+$('#hz').value,f=new Date(Date.UTC(Y,Mo-1,D,H-1)),e=new Date(Date.UTC(Y,Mo-1,D,H+24)),p=d=>[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),d.getUTCHours()].map((x,i)=>i?String(x).padStart(2,'0'):x),a=p(f),b=p(e);
+ $('#lnk').href=`https://www.ogimet.com/display_metars2.php?lang=en&lugar=${$('#icao').value}&tipo=ALL&ord=REV&nil=SI&fmt=html&ano=${a[0]}&mes=${a[1]}&day=${a[2]}&hora=${a[3]}&anof=${b[0]}&mesf=${b[1]}&dayf=${b[2]}&horaf=${b[3]}&minf=59&send=send`;$('#url').value=$('#lnk').href}
+function impOg(){const id=$('#icao').value,ms=[],ts=[];
+ $('#og').value.replace(/<[^>]+>/g,' ').split('=').forEach(c=>{c=c.replace(/\s+/g,' ').trim();if(!c.includes(id))return;
+  if(/\bTAF\b/.test(c)&&/\d{4}\/\d{4}/.test(c))ts.push(c.slice(c.search(/\bTAF\b/))+'=');
+  else{const i=c.search(/\b(?:(?:METAR|SPECI) (?:COR )?)?[A-Z]{4} \d{6}Z\b/);if(i>=0)ms.push(c.slice(i))}});
+ const M=parseMetar(ms.join('\n'));
+ const[Y,Mo,D]=$('#dt').value.split('-').map(Number),H=+$('#hz').value;
+ const L=ts.map(t=>{const m=t.match(/\b[A-Z]{4}\s+(\d{2})(\d{2})(\d{2})Z/);let df=1e9;if(m){let dd=+m[1]-D;if(dd<-15)dd+=31;if(dd>15)dd-=31;df=Math.abs(dd*24+(+m[2])-H)*60+Math.abs(+m[3])}return{t,n:df}}).sort((a,b)=>a.n-b.n);
+ $('#metar').value=ms.join('\n');if(L.length)$('#taf').value=L[0].t;
+ $('#msg').textContent=`匯入 METAR/SPECI ${ms.length} 則、TAF ${ts.length} 則（${id}）。`+(!ts.length?'未找到 TAF，請確認貼上的內容含 TAF。':L[0].n>90?'⚠ 找不到該時段發布的 TAF，已改用最接近者。':'已選用該時段發布的 TAF。');
+ if(ms.length&&ts.length)run()}
+{const y=new Date(Date.now()-864e5);$('#dt').value=y.toISOString().slice(0,10)}
+lk();
+function sample(){$('#icao').value='RCTP';$('#dt').value='2020-12-04';$('#hz').value='06';lk();$('#metar').value=`RCTP 040800Z 04022KT 4500 -RA SCT008 BKN012 BKN030 17/15 Q1020 NOSIG
+RCTP 040900Z 05019KT 8000 -RA SCT012 BKN015 BKN030 17/14 Q1021 NOSIG
+RCTP 041000Z 04021KT 9999 -RA SCT012 BKN015 BKN030 17/14 Q1021 NOSIG
+RCTP 041100Z 05021KT 9999 -RA SCT012 BKN015 BKN030 17/14 Q1021 NOSIG
+RCTP 041200Z 05021G31KT 9999 FEW006 BKN010 BKN015 17/14 Q1022 NOSIG
+RCTP 041300Z 04024G36KT 9999 FEW010 BKN012 BKN020 17/14 Q1022 NOSIG
+RCTP 041400Z 05022KT 9999 FEW010 BKN012 BKN022 17/14 Q1022 NOSIG
+RCTP 041500Z 05022KT 9999 FEW010 SCT012 BKN020 17/14 Q1022 NOSIG
+RCTP 041600Z 04024KT 9999 FEW010 SCT012 BKN022 17/14 Q1022 NOSIG
+RCTP 041700Z 05022KT 9999 FEW010 SCT012 BKN025 17/14 Q1022 NOSIG
+RCTP 041800Z 04020KT 9999 FEW012 SCT015 BKN025 17/14 Q1021 NOSIG
+RCTP 041900Z 05020KT 9999 FEW012 SCT015 BKN025 17/14 Q1021 NOSIG`;
+ $('#taf').value='TAF RCTP 040600Z 0408/0420 05015KT 6000 -RA SCT008 BKN015 BECMG 0411/0413 05022KT 9999 NSW FEW010 BKN025 TEMPO 0416/0420 3000 -RA BKN008=';
+ $('#msg').textContent='範例：METAR 取自你 Excel 的 RCTP 資料；TAF 為示範用虛構報文。';run()}
+</script></body></html>

@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧排班系統 v3</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#ffffff; --line:#e2e8f0; --ink:#0f172a; --muted:#64748b;
+    --brand:#4f46e5; --brand-d:#4338ca; --ok:#047857; --okbg:#d1fae5; --bad:#b91c1c; --badbg:#fee2e2; --warn:#92400e; --warnbg:#fef3c7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:14px;line-height:1.5}
+  .wrap{max-width:1400px;margin:0 auto;padding:16px}
+  header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;min-height:38px}
+  button:hover{background:#f8fafc}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--brand-d)}
+  button.small{padding:3px 10px;min-height:28px;font-size:12px}
+  button:disabled{opacity:.6;cursor:default}
+  .layout{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+  .card h2{margin:0 0 12px;font-size:15px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  input[type=number],input[type=text],select{font:inherit;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;background:#fff;color:var(--ink);min-height:32px}
+  input[type=number]{width:70px;text-align:center}
+  input[type=text]{width:100%}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tag{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;padding:0 6px;border-radius:6px;font-weight:700}
+  .shiftrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#f8fafc}
+  .shiftrow .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .shiftrow .fields{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--muted);align-items:center}
+  .shiftrow input[type=number]{width:56px;min-height:28px;padding:2px 4px}
+  .rule{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:13px}
+  .rule input[type=number]{width:56px;min-height:28px;padding:2px 4px}
+  .hint{font-size:12px;color:var(--muted)}
+  .box{border-radius:10px;padding:10px 12px;font-size:13px}
+  .box.warn{background:var(--warnbg);color:var(--warn)}
+  .box.ok{background:var(--okbg);color:var(--ok)}
+  .box.bad{background:var(--badbg);color:var(--bad)}
+  .box.info{background:#eef2ff;color:#312e81}
+  .box ul,.box ol{margin:6px 0 0;padding-left:20px}
+  table.matrix{border-collapse:collapse;font-size:12px}
+  table.matrix th,table.matrix td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+  table.matrix th{background:#f8fafc}
+  details.card>summary{cursor:pointer;font-weight:700;font-size:15px}
+  .members{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-top:12px;max-height:560px;overflow-y:auto}
+  .mcard{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .mcard .head{display:flex;gap:8px;align-items:center}
+  .mcard .head input[type=text]{flex:1;min-width:0}
+  .chip{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}
+  .chip.leave{background:#f1f5f9}
+  .addrule{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .checks{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px}
+  .sub{font-size:12px;font-weight:700;color:#334155}
+  .tablewrap{overflow-x:auto}
+  table.roster{border-collapse:collapse;font-size:12px;width:100%}
+  table.roster th,table.roster td{padding:3px 2px;text-align:center;border-bottom:1px solid var(--line)}
+  table.roster thead th{background:#1e293b;color:#fff;padding:8px 4px;font-weight:600}
+  table.roster .name{position:sticky;left:0;background:#fff;z-index:2;text-align:left;padding:6px 10px;font-weight:600;white-space:nowrap;border-right:1px solid var(--line)}
+  table.roster thead .name{background:#1e293b;color:#fff}
+  table.roster tfoot td{background:#f8fafc;font-weight:600}
+  table.roster tfoot .name{background:#f8fafc}
+  table.roster select{width:42px;height:30px;border:1px solid transparent;border-radius:6px;text-align:center;text-align-last:center;font-weight:700;font-size:12px;padding:0;cursor:pointer;appearance:none;-webkit-appearance:none}
+  table.roster select.bad{border:2px solid #dc2626;background:#fee2e2!important;color:#991b1b!important}
+  table.roster select.leave{background:repeating-linear-gradient(45deg,#e2e8f0,#e2e8f0 4px,#f8fafc 4px,#f8fafc 8px)!important;color:#475569!important;border:1px dashed #94a3b8}
+  td.sum{padding:3px 8px;font-weight:600;white-space:nowrap}
+  td.sum.out{color:var(--bad);background:var(--warnbg)}
+  td.covbad{color:var(--bad);background:var(--badbg)!important}
+  button.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+  button.danger:hover{background:#991b1b}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:50;display:none;max-width:90vw}
+  table.prev{border-collapse:collapse;font-size:12px;margin-top:10px}
+  table.prev th,table.prev td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+  table.prev th{background:#f8fafc}
+  table.prev td.n{text-align:left;font-weight:600;white-space:nowrap}
+  table.prev select{font:inherit;min-height:30px;border:1px solid #cbd5e1;border-radius:6px;padding:2px 6px;background:#fff}
+  .progress{height:6px;background:var(--line);overflow:hidden}
+  .progress>div{height:100%;background:var(--brand);width:0}
+  .statusbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;background:#f8fafc;border-bottom:1px solid var(--line)}
+  .badge{font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px}
+  .badge.ok{background:var(--okbg);color:var(--ok)} .badge.bad{background:var(--badbg);color:var(--bad)} .badge.warn{background:var(--warnbg);color:var(--warn)} .badge.idle{background:#e2e8f0;color:#475569}
+</style>
+</head>
+<body>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>智慧排班系統 v3</h1>
+      <p>先守住銜接與個人限制,再平均上班日數與各班種次數;設定會自動存在這台瀏覽器</p>
+    </div>
+    <div class="btns">
+      <button class="primary" id="genBtn" onclick="startGenerate()">自動排班</button>
+      <button onclick="exportCSV()">匯出 CSV</button>
+      <button onclick="exportJSON()">匯出設定</button>
+      <button onclick="document.getElementById('importFile').click()">匯入設定</button>
+      <button onclick="clearRoster()">清空班表</button>
+      <button id="resetBtn" onclick="resetAll()">還原預設</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON(this)">
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- 左側:設定 -->
+    <div class="col">
+      <div class="card">
+        <h2>基本參數</h2>
+        <div class="grid2">
+          <div><label class="f" for="nMembers">團隊總人數</label><input type="number" id="nMembers" min="2" max="60" onchange="setMembers(this.value)"></div>
+          <div><label class="f" for="nDays">月份天數</label>
+            <select id="nDays" onchange="setDays(this.value)">
+              <option value="28">28 天</option><option value="29">29 天</option><option value="30">30 天</option><option value="31">31 天</option>
+            </select></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>班別設定</h2>
+        <div id="shiftList"></div>
+        <div class="box info" style="margin-top:10px">
+          <div class="row" style="margin-bottom:6px">
+            <input type="text" id="newName" placeholder="班別名稱 (如 A)" maxlength="4" style="width:130px;text-transform:uppercase">
+            <span class="hint">每日</span><input type="number" id="newReq" value="1" min="0" max="20" style="width:56px">
+            <span class="hint">人 · 貢獻</span><input type="number" id="newWeight" value="1" step="0.1" min="0" style="width:60px">
+          </div>
+          <button class="primary small" onclick="addShift()">新增班別</button>
+          <div class="hint" id="cfgMsg" style="margin-top:6px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>排班規則</h2>
+        <div id="ruleBox"></div>
+        <div class="hint" style="margin:10px 0 4px"><b>班別銜接限制</b>:勾選代表「前一天是左邊班別時,隔天不可接上方班別」</div>
+        <div style="overflow-x:auto"><div id="matrixBox"></div></div>
+      </div>
+
+      <div class="card">
+        <h2>可行性提醒</h2>
+        <div id="feasBox"></div>
+      </div>
+    </div>
+
+    <!-- 右側 -->
+    <div class="col">
+      <details class="card">
+        <summary>個人設定(基礎貢獻、個人限制、請假)</summary>
+        <div class="hint" style="margin-top:8px">
+          <b>基礎貢獻</b>:這個人在上班以外的業務已經累積的貢獻值,會加進他的貢獻值總和(不影響上班日數)。<br>
+          <b>個人限制</b>:該區間只能排勾選的班別(要保留休假就一併勾 OFF)。這些日子不列入各班種次數的平均。<br>
+          <b>請假</b>:該區間固定休息,並按日數降低他的上班日數與貢獻值目標。
+        </div>
+        <div class="members" id="memberGrid"></div>
+      </details>
+
+      <details class="card">
+        <summary>上月月底三天(避免月初銜接衝突)</summary>
+        <div class="hint" style="margin-top:8px">
+          填這個月之前最後三天各人的班別,排班時會一起檢查銜接限制和連續上班天數(例如上月最後一天是 P,這個月第 1 天就不會排 P 或 L;上月已連上幾天的人,排班時會盡量接著連班,但這部分不會當成錯誤標紅)。
+          三格都留空的人視為沒有資料,不做月初銜接檢查;只要填了任何一格,沒填的視為休假。三天都在上班的人,因為不知道更早的情況,不會被強制續班。
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="small" onclick="fillPrevFromRoster()">用目前班表的最後三天帶入</button>
+          <button class="small" onclick="clearPrev()">全部清除</button>
+        </div>
+        <div style="overflow-x:auto;max-height:420px;overflow-y:auto"><div id="prevBox"></div></div>
+      </details>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="statusbar">
+          <b>班表(可直接點格子手動修改)</b>
+          <div class="row"><span class="badge idle" id="hardBadge">尚未排班</span><span class="badge idle" id="wdBadge" style="display:none"></span><span class="badge idle" id="fairBadge" style="display:none"></span></div>
+        </div>
+        <div id="genMsgBox" style="padding:12px 16px;display:none"></div>
+        <div class="progress" id="progWrap" style="display:none"><div id="progBar"></div></div>
+        <div class="tablewrap"><table class="roster" id="rosterTable"></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 求解核心(純函式,不碰 DOM) ============ -->
+<script id="solver">
+var Solver = (function () {
+  var HEAVY_MAX = 4;       // 背景偏好:一段連班中重班天數上限(軟性)
+  var _hp = 0, _hs = 0, _hl = 0, _h = 0, _wd = 0, _w = 0, _e = 0, _md = 0;
+  var _cnt = new Int32Array(256);
+
+  // 班別編號:0 = OFF, 1..K = 班別
+  function compile(S) {
+    var D = S.days, K = S.shifts.length, K1 = K + 1, idx = {}, i, d, s, x;
+    S.shifts.forEach(function (sh, j) { idx[sh.name] = j + 1; });
+    var C = {
+      days: D, N: S.members.length, K: K, K1: K1, idx: idx, names: ['OFF'],
+      req: [0], weight: [0], heavy: [0],
+      forbid: new Uint8Array(K1 * K1),
+      stretchOn: !!S.stretchOn, sMin: Math.max(1, +S.sMin || 1), sMax: +S.sMax || 99,
+      tolOn: !!S.tolOn, tol: (+S.tol || 0) / 100
+    };
+    S.shifts.forEach(function (sh) {
+      C.names.push(sh.name);
+      C.req.push(Math.max(0, +sh.req || 0));
+      C.weight.push(+sh.weight || 0);
+      C.heavy.push(sh.heavy ? 1 : 0);
+    });
+    C.W = 0; C.dayWeight = 0;
+    for (i = 1; i <= K; i++) { C.W += C.req[i]; C.dayWeight += C.req[i] * C.weight[i]; }
+    Object.keys(S.forbid || {}).forEach(function (k) {
+      if (!S.forbid[k]) return;
+      var p = k.split('>');
+      if (idx[p[0]] && idx[p[1]]) C.forbid[idx[p[0]] * K1 + idx[p[1]]] = 1;
+    });
+
+    C.mem = S.members.map(function (m) {
+      var allow = new Array(D), fOn = new Uint8Array(D), fOff = new Uint8Array(D), free = new Uint8Array(D), loose = false;
+      for (d = 0; d < D; d++) allow[d] = null;
+      (m.rules || []).forEach(function (r) {
+        var a = new Uint8Array(K1);
+        (r.allow || []).forEach(function (n) { if (n === 'OFF') a[0] = 1; else if (idx[n]) a[idx[n]] = 1; });
+        for (x = r.s; x <= r.e; x++) if (x >= 1 && x <= D) allow[x - 1] = a;
+      });
+      (m.leaves || []).forEach(function (l) {
+        var a = new Uint8Array(K1); a[0] = 1;
+        for (x = l.s; x <= l.e; x++) if (x >= 1 && x <= D) allow[x - 1] = a;
+      });
+      for (d = 0; d < D; d++) {
+        var a = allow[d], any = false;
+        if (!a) { free[d] = 1; continue; }
+        loose = true;
+        for (s = 1; s < K1; s++) if (a[s]) any = true;
+        if (!any) fOff[d] = 1; else if (!a[0]) fOn[d] = 1;
+      }
+      var prev = new Int8Array(3), hasPrev = false;
+      (m.prev || []).slice(0, 3).forEach(function (n, j) {
+        if (n) { hasPrev = true; prev[j] = n === 'OFF' ? 0 : (idx[n] || 0); }
+      });
+      return { prev: prev, hasPrev: hasPrev, bonus: +m.bonus || 0, allow: allow, fOn: fOn, fOff: fOff, free: free, loose: loose, a: 0, T: 0, wdT: 0, tc: new Float64Array(K1) };
+    });
+
+    // 目標值:請假(或固定休息)的日數會按比例降低該員的上班日數與貢獻值目標
+    var sumA = 0, sumB = 0;
+    C.mem.forEach(function (m) {
+      var off = 0; for (d = 0; d < D; d++) if (m.fOff[d]) off++;
+      m.a = D - off; sumA += m.a; sumB += m.bonus;
+    });
+    // 被指定「必須上班」的日子(個人限制沒勾 OFF)先當成固定負擔,其餘的人再平分剩下的
+    var poolW = D * C.dayWeight + sumB, poolD = D * C.W;
+    C.mem.forEach(function (m) {
+      m.fixWd = 0; m.fixW = 0; m.capped = false;
+      for (d = 0; d < D; d++) {
+        if (!m.fOn[d]) continue;
+        var al = m.allow[d], sR = 0, sW = 0;
+        for (s = 1; s < K1; s++) if (al[s]) { sR += C.req[s]; sW += C.req[s] * C.weight[s]; }
+        m.fixWd++; m.fixW += sR > 0 ? sW / sR : 0;
+      }
+    });
+    var uC = 0, uW = 0, changed = true, guard = 0;
+    while (changed && guard++ <= C.mem.length) {
+      var aU = 0, pW = poolW, pD = poolD;
+      C.mem.forEach(function (m) {
+        if (m.capped) { pW -= m.bonus + m.fixW; pD -= m.fixWd; } else aU += m.a;
+      });
+      uC = aU > 0 ? pW / aU : 0; uW = aU > 0 ? pD / aU : 0;
+      changed = false;
+      C.mem.forEach(function (m) {
+        if (!m.capped && m.fixWd > 0 && m.fixWd > uW * m.a + 1e-9) { m.capped = true; changed = true; }
+      });
+    }
+    C.mem.forEach(function (m) {
+      if (m.capped) { m.T = m.bonus + m.fixW; m.wdT = m.fixWd; }
+      else { m.T = uC * m.a; m.wdT = uW * m.a; }
+    });
+
+    // 各班種次數目標:只算「沒有個人限制」的日子。有個人限制的人預期會吃掉的班,先從當天扣掉
+    var rem = new Float64Array(K1), np, nF, q, sumR, p;
+    for (d = 0; d < D; d++) {
+      np = 0; nF = 0;
+      C.mem.forEach(function (m) { if (!m.fOff[d]) np++; if (m.free[d]) nF++; });
+      q = np > 0 ? Math.min(1, C.W / np) : 0;
+      for (s = 0; s < K1; s++) rem[s] = C.req[s];
+      C.mem.forEach(function (m) {
+        if (m.free[d] || m.fOff[d]) return;
+        var a = m.allow[d]; sumR = 0;
+        for (s = 1; s < K1; s++) if (a[s]) sumR += C.req[s];
+        if (sumR <= 0) return;
+        p = m.fOn[d] ? 1 : q;
+        for (s = 1; s < K1; s++) if (a[s]) rem[s] = Math.max(0, rem[s] - p * C.req[s] / sumR);
+      });
+      if (nF <= 0) continue;
+      C.mem.forEach(function (m) {
+        if (!m.free[d]) return;
+        for (s = 1; s < K1; s++) m.tc[s] += rem[s] / nF;
+      });
+    }
+    return C;
+  }
+
+  function mark(col, a, b, msg) {
+    for (var x = a; x <= b; x++) col.marks[x] = 1;
+    col.msgs.push(msg);
+  }
+
+  var _ext = new Int8Array(40);
+  // 把「上月月底三天 + 本月」接成一條,方便一起檢查銜接與連班
+  function fillExt(C, i, row) {
+    var mem = C.mem[i], d;
+    for (d = 0; d < 3; d++) _ext[d] = mem.prev[d];
+    for (d = 0; d < C.days; d++) _ext[d + 3] = row[d];
+  }
+
+  // 一個人整月的硬性違規:銜接限制 + 個人限制(第一順位)、連續上班天數(第二順位)
+  function scanRow(C, i, row, col) {
+    var D = C.days, E = D + 3, K1 = C.K1, hp = 0, hs = 0, hl = 0, d, s, p, al, start, len, forced, cut, mem = C.mem[i];
+    var b = mem.hasPrev ? 0 : 3, X = _ext, a0, a1;
+    fillExt(C, i, row);
+    for (d = 3; d < E; d++) {
+      s = X[d]; al = mem.allow[d - 3];
+      if (al && !al[s]) { hp++; if (col) mark(col, d - 3, d - 3, '第 ' + (d - 2) + ' 天 ' + C.names[s] + ' 不符個人限制或請假'); }
+    }
+    for (d = (mem.hasPrev ? 3 : 4); d < E; d++) {
+      s = X[d];
+      if (!s) continue;
+      p = X[d - 1];
+      if (p && C.forbid[p * K1 + s]) {
+        hp++;
+        if (col) {
+          if (d === 3) mark(col, 0, 0, '上月最後一天 ' + C.names[p] + '→第 1 天 ' + C.names[s] + ' 不可銜接');
+          else mark(col, d - 4, d - 3, '第 ' + (d - 3) + '–' + (d - 2) + ' 天 ' + C.names[p] + '→' + C.names[s] + ' 不可銜接');
+        }
+      }
+    }
+    if (C.stretchOn) {
+      d = b;
+      while (d < E) {
+        if (X[d] === 0) { d++; continue; }
+        start = d; forced = false;
+        while (d < E && X[d] !== 0) { if (d >= 3 && mem.fOn[d - 3]) forced = true; d++; }
+        len = d - start;
+        a0 = Math.max(start, 3) - 3; a1 = Math.max(d - 1, 3) - 3;
+        // 含上月月底的連班:只在排班時盡量接續(計入成本),不當成違規報錯
+        if (len > C.sMax) {
+          if (!forced) {
+            if (start < 3) hl += len - C.sMax;
+            else { hs += len - C.sMax; if (col) mark(col, a0, a1, '連續上班 ' + len + ' 天,超過上限 ' + C.sMax); }
+          }
+        } else if (len < C.sMin && start !== b && d !== E) {
+          cut = (start > 3 && mem.fOff[start - 4]) || (d >= 3 && d < E && mem.fOff[d - 3]);
+          if (!cut) {
+            if (start < 3) hl += C.sMin - len;
+            else { hs += C.sMin - len; if (col) mark(col, a0, a1, '連續上班只有 ' + len + ' 天,少於下限 ' + C.sMin); }
+          }
+        }
+      }
+    }
+    _hp = hp; _hs = hs; _hl = hl;
+    return hp + hs;
+  }
+
+  // 背景偏好(軟性):同班別連續出現、一段連班中重班天數過多
+  function softCount(C, i, row) {
+    var sc = 0, hc = 0, d, s, mem = C.mem[i], E = C.days + 3, X = _ext;
+    fillExt(C, i, row);
+    for (d = (mem.hasPrev ? 0 : 3); d < E; d++) {
+      s = X[d];
+      if (s === 0) { hc = 0; continue; }
+      if (C.heavy[s]) hc++;
+      if (d >= 3) {
+        if (d > 3 || mem.hasPrev) { if (X[d - 1] === s) sc++; }
+        if (C.heavy[s] && hc > HEAVY_MAX) sc++;
+      }
+    }
+    return sc;
+  }
+
+  function measure(C, i, row) {
+    var m = C.mem[i], d, s, wd = 0, w = 0, e = 0, md = 0, dv;
+    for (s = 0; s < C.K1; s++) _cnt[s] = 0;
+    for (d = 0; d < C.days; d++) {
+      s = row[d];
+      if (s) { wd++; w += C.weight[s]; if (m.free[d]) _cnt[s]++; }
+    }
+    for (s = 1; s < C.K1; s++) { dv = _cnt[s] - m.tc[s]; e += dv * dv; if (Math.abs(dv) > md) md = Math.abs(dv); }
+    _wd = wd; _w = w; _e = e; _md = md;
+  }
+  function metrics(C, i, row) {
+    measure(C, i, row);
+    var devs = [], cnt = [], s;
+    for (s = 0; s < C.K1; s++) { cnt.push(_cnt[s]); devs.push(s ? _cnt[s] - C.mem[i].tc[s] : 0); }
+    return { w: _w, wd: _wd, e: _e, md: _md, cnt: cnt, devs: devs };
+  }
+  function contribRatio(C, i, w) {
+    var m = C.mem[i];
+    return m.T > 0 ? Math.abs(m.bonus + w - m.T) / m.T : 0;
+  }
+
+  // 成本:數字越大代表越重要
+  function evalRow(C, i, row) {
+    var h = scanRow(C, i, row, null), hp = _hp, hs = _hs, hl = _hl;
+    var soft = softCount(C, i, row);
+    measure(C, i, row);
+    var m = C.mem[i], dw = _wd - m.wdT, r = contribRatio(C, i, _w);
+    _h = h;
+    return hp * 1000 + (hs + hl) * 150 + 25 * dw * dw + 1.2 * _e + 5 * soft + 10 * r + (C.tolOn ? 400 * Math.max(0, r - C.tol) : 0);
+  }
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // 初始解:逐日挑出今天上班的人(優先挑上班天數少的),再把班別分給他們
+  function initRows(C) {
+    var D = C.days, N = C.N, K = C.K, K1 = C.K1, i, d, s, rows = [];
+    for (i = 0; i < N; i++) rows.push(new Int8Array(D));
+    var run = new Array(N), worked = new Array(N);
+    for (i = 0; i < N; i++) {
+      run[i] = 0; worked[i] = 0;
+      for (var j = 2; j >= 0 && C.mem[i].prev[j]; j--) run[i]++;
+    }
+    var W = Math.min(C.W, N);
+    for (d = 0; d < D; d++) {
+      var forced = [], cands = [], others = [];
+      for (i = 0; i < N; i++) {
+        var al = C.mem[i].allow[d], canWork = true, must = false;
+        if (al) {
+          canWork = false;
+          for (s = 1; s <= K; s++) if (al[s]) canWork = true;
+          must = !al[0] && canWork;
+        }
+        var blocked = C.stretchOn && run[i] >= C.sMax;
+        if (!canWork || (blocked && !must)) { others.push(i); continue; }
+        if (must || (C.stretchOn && run[i] > 0 && run[i] < C.sMin)) forced.push(i); else cands.push(i);
+      }
+      shuffle(forced);
+      var chosen = forced.slice(0, W);
+      if (chosen.length < W) {
+        var keyed = cands.map(function (x) { return { x: x, k: worked[x] + Math.random() * 3 }; });
+        keyed.sort(function (a, b) { return a.k - b.k; });
+        for (var q = 0; q < keyed.length && chosen.length < W; q++) chosen.push(keyed[q].x);
+      }
+      if (chosen.length < W) {
+        shuffle(others);
+        var rest = forced.slice(W).concat(others);
+        for (q = 0; q < rest.length && chosen.length < W; q++) chosen.push(rest[q]);
+      }
+      var rem = C.req.slice(), assigned = {};
+      shuffle(chosen);
+      chosen.forEach(function (p) {
+        var ps = d > 0 ? rows[p][d - 1] : C.mem[p].prev[2], al2 = C.mem[p].allow[d];
+        if (ps > 0 && rem[ps] > 0 && (!al2 || al2[ps]) && Math.random() < 0.2) { rows[p][d] = ps; rem[ps]--; assigned[p] = 1; }
+      });
+      var slots = [];
+      for (s = 1; s <= K; s++) for (q = 0; q < rem[s]; q++) slots.push(s);
+      shuffle(slots);
+      chosen.forEach(function (p) {
+        if (assigned[p] || !slots.length) return;
+        var pv = d > 0 ? rows[p][d - 1] : C.mem[p].prev[2], al3 = C.mem[p].allow[d], pick = -1, t;
+        for (t = 0; t < slots.length; t++) {
+          var sv = slots[t];
+          if ((!al3 || al3[sv]) && !(pv && C.forbid[pv * K1 + sv]) && sv !== pv) { pick = t; break; }
+        }
+        if (pick < 0) for (t = 0; t < slots.length; t++) {
+          var sv2 = slots[t];
+          if ((!al3 || al3[sv2]) && !(pv && C.forbid[pv * K1 + sv2])) { pick = t; break; }
+        }
+        if (pick < 0) pick = slots.length - 1;
+        rows[p][d] = slots[pick];
+        slots.splice(pick, 1);
+      });
+      for (i = 0; i < N; i++) {
+        if (rows[i][d] !== 0) { run[i]++; worked[i]++; } else run[i] = 0;
+      }
+    }
+    return rows;
+  }
+
+  function copyRows(rows) { return rows.map(function (r) { return r.slice(); }); }
+
+  // 模擬退火:每步交換兩人的某一天(或一小段連續天),每日各班別人數永遠維持不變
+  function create(C, opts) {
+    opts = opts || {};
+    var attempts = opts.attempts || 3, iters = opts.iters || 400000;
+    var D = C.days, N = C.N, T0 = 60, T1 = 0.4;
+    var rows, rc, hc, total, totalHard, best, bestCost, bestHard, lastImp;
+    var attempt = 0, it = 0, finished = false, ov = null;
+
+    function begin() {
+      var i;
+      rows = initRows(C);
+      rc = new Float64Array(N); hc = new Int32Array(N);
+      total = 0; totalHard = 0;
+      for (i = 0; i < N; i++) { rc[i] = evalRow(C, i, rows[i]); hc[i] = _h; total += rc[i]; totalHard += hc[i]; }
+      best = copyRows(rows); bestCost = total; bestHard = totalHard; it = 0; lastImp = 0;
+    }
+    function goodEnough() {
+      var i, m;
+      for (i = 0; i < N; i++) {
+        m = C.mem[i];
+        scanRow(C, i, rows[i], null);
+        if (_hl > 0) return false;
+        measure(C, i, rows[i]);
+        if (Math.abs(_wd - m.wdT) > (m.loose ? 2.2 : 1.2)) return false;
+        if (_md > (m.loose ? 3.5 : 2.5)) return false;
+        if (C.tolOn && !m.loose && contribRatio(C, i, _w) > C.tol + 1e-9) return false;
+      }
+      return true;
+    }
+    function commit() {
+      if (!ov || bestHard < ov.hard || (bestHard === ov.hard && bestCost < ov.cost)) {
+        ov = { rows: copyRows(best), hard: bestHard, cost: bestCost };
+      }
+    }
+    function result() { commit(); return ov; }
+
+    begin();
+    if (N < 2) { finished = true; commit(); }
+
+    function step(n) {
+      var k, d, a, b, ra, rb, T, d1, d2, len, diff, t, ca, cb, ha, hb, delta;
+      for (k = 0; k < n && !finished; k++) {
+        if (it >= iters || (bestHard === 0 && it > 120000 && it - lastImp > 100000)) {
+          commit(); attempt++;
+          if (attempt >= attempts) { finished = true; break; }
+          begin();
+        }
+        T = T0 * Math.pow(T1 / T0, Math.min(1, it / iters)); it++;
+        a = (Math.random() * N) | 0;
+        b = (Math.random() * (N - 1)) | 0; if (b >= a) b++;
+        ra = rows[a]; rb = rows[b];
+        d1 = (Math.random() * D) | 0;
+        len = Math.random() < 0.3 ? 2 + ((Math.random() * 6) | 0) : 1;
+        d2 = Math.min(D, d1 + len);
+        diff = false;
+        for (d = d1; d < d2; d++) if (ra[d] !== rb[d]) { diff = true; break; }
+        if (!diff) continue;
+        for (d = d1; d < d2; d++) { t = ra[d]; ra[d] = rb[d]; rb[d] = t; }
+        ca = evalRow(C, a, ra); ha = _h;
+        cb = evalRow(C, b, rb); hb = _h;
+        delta = ca + cb - rc[a] - rc[b];
+        if (delta <= 0 || Math.random() < Math.exp(-delta / T)) {
+          total += delta; totalHard += ha + hb - hc[a] - hc[b];
+          rc[a] = ca; rc[b] = cb; hc[a] = ha; hc[b] = hb;
+          if (total < bestCost - 1e-9) {
+            bestCost = total; bestHard = totalHard; best = copyRows(rows); lastImp = it;
+            if (totalHard === 0 && goodEnough()) { commit(); finished = true; break; }
+          }
+        } else {
+          for (d = d1; d < d2; d++) { t = ra[d]; ra[d] = rb[d]; rb[d] = t; }
+        }
+      }
+      var cur = result();
+      return { done: finished, progress: finished ? 1 : Math.min(0.99, (attempt + it / iters) / attempts), hard: cur.hard };
+    }
+    return { step: step, result: result };
+  }
+
+  return { compile: compile, scanRow: scanRow, softCount: softCount, metrics: metrics, contribRatio: contribRatio, create: create };
+})();
+</script>
+
+<!-- ============ 介面 ============ -->
+<script id="app">
+var STORE_KEY = 'smart_roster_v2';
+var PAL = [
+  { bg: '#fee2e2', fg: '#991b1b' }, { bg: '#f3e8ff', fg: '#6b21a8' }, { bg: '#e0f2fe', fg: '#0369a1' },
+  { bg: '#dcfce7', fg: '#166534' }, { bg: '#ffedd5', fg: '#9a3412' }, { bg: '#fef9c3', fg: '#854d0e' },
+  { bg: '#e0e7ff', fg: '#3730a3' }, { bg: '#fce7f3', fg: '#9d174d' }
+];
+var S = null;
+var gen = null;
+var genNote = false;
+
+function newMember(i) {
+  return { name: '員工 ' + String(i + 1).padStart(2, '0'), bonus: 0, rules: [], leaves: [], prev: ['', '', ''] };
+}
+function defaultState() {
+  var st = {
+    days: 30,
+    shifts: [
+      { name: 'L', req: 1, weight: 1.5, heavy: true, c: 0 },
+      { name: 'P', req: 1, weight: 1.5, heavy: true, c: 1 },
+      { name: 'T', req: 1, weight: 1.5, heavy: true, c: 2 },
+      { name: 'C', req: 1, weight: 1.0, heavy: false, c: 3 },
+      { name: 'G', req: 1, weight: 1.0, heavy: false, c: 4 }
+    ],
+    forbid: { 'L>C': 1, 'L>G': 1, 'P>C': 1, 'P>G': 1, 'T>C': 1, 'T>G': 1, 'P>P': 1, 'P>L': 1 },
+    stretchOn: true, sMin: 4, sMax: 7,
+    tolOn: true, tol: 10,
+    members: [], roster: []
+  };
+  for (var i = 0; i < 12; i++) st.members.push(newMember(i));
+  return st;
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.style.display = 'none'; }, 3500);
+}
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+}
+function $(id) { return document.getElementById(id); }
+
+/* ---------- 存檔 ---------- */
+var saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { }
+  }, 250);
+}
+function load() {
+  S = defaultState();
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (raw) adopt(JSON.parse(raw));
+  } catch (e) { S = defaultState(); }
+}
+// 讀入設定(也相容 v2 舊設定:移除已取消的欄位,舊的「係數」不再使用)
+function adopt(obj) {
+  var d = defaultState();
+  if (!obj || !Array.isArray(obj.shifts) || !obj.shifts.length || !Array.isArray(obj.members) || !obj.members.length) throw new Error('bad');
+  Object.keys(d).forEach(function (k) { if (obj[k] === undefined) obj[k] = d[k]; });
+  ['heavyOn', 'hMax', 'evenOn'].forEach(function (k) { delete obj[k]; });
+  obj.shifts.forEach(function (s, i) {
+    s.name = String(s.name); s.req = +s.req || 0; s.weight = +s.weight || 0;
+    s.heavy = !!s.heavy; s.c = (s.c === undefined ? i : s.c);
+    delete s.minRun; delete s.maxRun;
+  });
+  obj.members.forEach(function (m, i) {
+    m.name = String(m.name || newMember(i).name);
+    m.bonus = Math.max(0, +m.bonus || 0); delete m.base;
+    m.rules = Array.isArray(m.rules) ? m.rules : [];
+    m.rules.forEach(function (r) { delete r.exclude; });
+    m.leaves = Array.isArray(m.leaves) ? m.leaves : [];
+    m.prev = [0, 1, 2].map(function (j) { return Array.isArray(m.prev) && m.prev[j] ? String(m.prev[j]) : ''; });
+  });
+  obj.days = Math.min(31, Math.max(28, +obj.days || 30));
+  S = obj;
+}
+
+/* ---------- 班表資料維護 ---------- */
+function ensureRoster() {
+  var ok = { OFF: 1 };
+  S.shifts.forEach(function (s) { ok[s.name] = 1; });
+  S.members.forEach(function (m) { m.prev = m.prev.map(function (v) { return ok[v] ? v : ''; }); });
+  var R = [], i, d;
+  for (i = 0; i < S.members.length; i++) {
+    var row = [];
+    for (d = 0; d < S.days; d++) {
+      var v = S.roster[i] && S.roster[i][d];
+      row.push(v && ok[v] ? v : 'OFF');
+    }
+    R.push(row);
+  }
+  S.roster = R;
+}
+function rosterIdx(C) {
+  return S.roster.map(function (row) {
+    var r = new Int8Array(C.days);
+    for (var d = 0; d < C.days; d++) r[d] = C.idx[row[d]] || 0;
+    return r;
+  });
+}
+function rosterIsEmpty() {
+  return S.roster.every(function (row) { return row.every(function (v) { return v === 'OFF'; }); });
+}
+function colorOf(name) {
+  for (var i = 0; i < S.shifts.length; i++) if (S.shifts[i].name === name) return PAL[S.shifts[i].c % PAL.length];
+  return null;
+}
+
+/* ---------- 設定變更 ---------- */
+function setMembers(v) {
+  var n = Math.max(2, Math.min(60, parseInt(v) || 2));
+  while (S.members.length < n) S.members.push(newMember(S.members.length));
+  S.members.length = n;
+  ensureRoster(); save(); renderAll();
+}
+function setDays(v) { S.days = +v; ensureRoster(); save(); renderAll(); }
+function addShift() {
+  var name = $('newName').value.trim().toUpperCase();
+  var msg = $('cfgMsg');
+  if (!name) { msg.textContent = '請輸入班別名稱'; return; }
+  if (/[>,\s"'<&]/.test(name) || name === 'OFF') { msg.textContent = '名稱不可含空白、引號、逗號、">",也不能叫 OFF'; return; }
+  if (S.shifts.some(function (s) { return s.name === name; })) { msg.textContent = '此班別名稱已存在'; return; }
+  var used = {}; S.shifts.forEach(function (s) { used[s.c] = 1; });
+  var c = 0; while (used[c] && c < PAL.length) c++;
+  S.shifts.push({ name: name, req: Math.max(0, parseInt($('newReq').value) || 0), weight: Math.max(0, parseFloat($('newWeight').value) || 0), heavy: false, c: c % PAL.length });
+  $('newName').value = '';
+  msg.textContent = '';
+  ensureRoster(); save(); renderAll();
+}
+var delArmed = -1, delTimer = null;
+function removeShift(i) {
+  if (S.shifts.length <= 1) { $('cfgMsg').textContent = '至少要保留一種班別'; return; }
+  var name = S.shifts[i].name;
+  if (delArmed !== i) {
+    delArmed = i; clearTimeout(delTimer);
+    delTimer = setTimeout(function () { delArmed = -1; $('cfgMsg').textContent = ''; renderConfig(); }, 4000);
+    $('cfgMsg').textContent = '再按一次「確定刪除」就會刪掉 ' + name + ' 班(班表中該班別會改成 OFF)。';
+    renderConfig();
+    return;
+  }
+  delArmed = -1; clearTimeout(delTimer); $('cfgMsg').textContent = '';
+  S.shifts.splice(i, 1);
+  Object.keys(S.forbid).forEach(function (k) { var p = k.split('>'); if (p[0] === name || p[1] === name) delete S.forbid[k]; });
+  S.members.forEach(function (m) {
+    m.rules.forEach(function (r) { r.allow = r.allow.filter(function (n) { return n !== name; }); });
+    m.rules = m.rules.filter(function (r) { return r.allow.length > 0; });
+  });
+  ensureRoster(); save(); renderAll();
+}
+function setShift(i, key, v) {
+  var s = S.shifts[i];
+  if (key === 'req') s.req = Math.max(0, parseInt(v) || 0);
+  else s.weight = Math.max(0, parseFloat(v) || 0);
+  save(); renderAll();
+}
+function setRule(key, v) {
+  if (key === 'stretchOn' || key === 'tolOn') S[key] = !!v;
+  else S[key] = Math.max(0, parseFloat(v) || 0);
+  save(); renderAll();
+}
+function toggleForbid(from, to, on) {
+  var k = from + '>' + to;
+  if (on) S.forbid[k] = 1; else delete S.forbid[k];
+  save(); renderAll();
+}
+function setMemberName(i, v) { S.members[i].name = v.trim() || newMember(i).name; save(); renderRoster(); }
+function setMemberBonus(i, v) { S.members[i].bonus = Math.max(0, parseFloat(v) || 0); save(); renderRoster(); }
+function readRange(sId, eId) {
+  var a = parseInt($(sId).value), b = parseInt($(eId).value) || a;
+  if (!a || a < 1 || a > S.days || b < a || b > S.days) { toast('請輸入有效的日期區間 (1 ~ ' + S.days + ')'); return null; }
+  return { s: a, e: b };
+}
+function addMemberRule(i) {
+  var r = readRange('rs_' + i, 're_' + i);
+  if (!r) return;
+  var allow = [];
+  document.querySelectorAll('input[name="rc_' + i + '"]:checked').forEach(function (cb) { allow.push(cb.value); });
+  if (!allow.length) { toast('請至少勾選一個允許的班別或 OFF'); return; }
+  S.members[i].rules.push({ s: r.s, e: r.e, allow: allow });
+  save(); renderAll();
+}
+function removeMemberRule(i, r) { S.members[i].rules.splice(r, 1); save(); renderAll(); }
+function addLeave(i) {
+  var r = readRange('ls_' + i, 'le_' + i);
+  if (!r) return;
+  S.members[i].leaves.push(r);
+  save(); renderAll();
+}
+function removeLeave(i, r) { S.members[i].leaves.splice(r, 1); save(); renderAll(); }
+function setPrev(i, j, v) { S.members[i].prev[j] = v; save(); renderRoster(); }
+function clearPrev() { S.members.forEach(function (m) { m.prev = ['', '', '']; }); save(); renderPrev(); renderRoster(); }
+function fillPrevFromRoster() {
+  if (rosterIsEmpty()) { toast('目前班表是空的,沒有可帶入的資料'); return; }
+  S.members.forEach(function (m, i) {
+    m.prev = [0, 1, 2].map(function (j) { return S.roster[i][S.days - 3 + j] || 'OFF'; });
+  });
+  save(); renderPrev(); renderRoster();
+  toast('已帶入目前班表的最後三天;接著可以調整月份天數並清空班表');
+}
+function onCell(i, d, v) { S.roster[i][d] = v; save(); renderRoster(); }
+function clearRoster() {
+  S.roster = S.roster.map(function (r) { return r.map(function () { return 'OFF'; }); });
+  genNote = false; save(); renderRoster();
+}
+var resetArmed = false, resetTimer = null;
+function resetAll() {
+  var b = $('resetBtn');
+  if (!resetArmed) {
+    resetArmed = true; b.textContent = '再按一次確認還原'; b.className = 'danger';
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(function () { resetArmed = false; b.textContent = '還原預設'; b.className = ''; }, 4000);
+    return;
+  }
+  resetArmed = false; clearTimeout(resetTimer); b.textContent = '還原預設'; b.className = '';
+  S = defaultState(); ensureRoster(); genNote = false; save(); renderAll();
+}
+
+/* ---------- 分析 ---------- */
+function analyze() {
+  var C = Solver.compile(S), rows = rosterIdx(C), D = C.days, N = C.N, i, d, s;
+  var per = [], totalHard = 0, fairBad = 0, msgs = [], wdMin = 1e9, wdMax = -1e9;
+  for (i = 0; i < N; i++) {
+    var col = { marks: new Uint8Array(D), msgs: [] };
+    var h = Solver.scanRow(C, i, rows[i], col);
+    var mt = Solver.metrics(C, i, rows[i]), m = C.mem[i];
+    var tot = m.bonus + mt.w, ratio = Solver.contribRatio(C, i, mt.w);
+    var counts = new Array(C.K1); for (s = 0; s < C.K1; s++) counts[s] = 0;
+    for (d = 0; d < D; d++) counts[rows[i][d]]++;
+    var out = C.tolOn && ratio > C.tol + 1e-9;
+    if (out) fairBad++;
+    if (!m.loose) { wdMin = Math.min(wdMin, mt.wd); wdMax = Math.max(wdMax, mt.wd); }
+    per.push({ marks: col.marks, wd: mt.wd, wdT: m.wdT, loose: m.loose, w: mt.w, tot: tot, T: m.T, bonus: m.bonus, out: out, counts: counts, devs: mt.devs, tc: m.tc });
+    totalHard += h;
+    col.msgs.forEach(function (x) { msgs.push(S.members[i].name + ':' + x); });
+  }
+  var cov = [], covBad = [];
+  for (d = 0; d < D; d++) {
+    var cnt = new Array(C.K1), bad = false, sum = 0;
+    for (s = 0; s < C.K1; s++) cnt[s] = 0;
+    for (i = 0; i < N; i++) cnt[rows[i][d]]++;
+    for (s = 1; s < C.K1; s++) {
+      sum += cnt[s];
+      if (cnt[s] !== C.req[s]) { bad = true; totalHard += Math.abs(cnt[s] - C.req[s]); }
+    }
+    if (bad) msgs.push('第 ' + (d + 1) + ' 天各班別人數與需求不符');
+    cov.push(sum); covBad.push(bad);
+  }
+  return { C: C, per: per, cov: cov, covBad: covBad, totalHard: totalHard, fairBad: fairBad, msgs: msgs, wdMin: wdMin, wdMax: wdMax };
+}
+
+function feasibility() {
+  var C = Solver.compile(S), w = [], N = C.N, W = C.W, K = C.K, s, d, i;
+  if (W === 0) w.push('每日需求人數是 0,請先設定各班別的每日人數。');
+  if (W > N) w.push('每日需要 ' + W + ' 人,但團隊只有 ' + N + ' 人。');
+  if (C.stretchOn && C.sMin > C.sMax) w.push('連班下限(' + C.sMin + ')大於上限(' + C.sMax + ')。');
+  if (C.stretchOn && W > 0 && W <= N && C.sMin <= C.sMax) {
+    var cap = C.sMax / (C.sMax + 1);
+    if (W / N > cap + 1e-9) w.push('每日出勤 ' + W + '/' + N + ' (' + Math.round(W / N * 100) + '%),但連班上限 ' + C.sMax + ' 天時,出勤率最高約 ' + Math.round(cap * 100) + '%,排不出來。');
+  }
+  var shortDays = [];
+  for (d = 0; d < C.days; d++) {
+    var bad = [];
+    for (s = 1; s <= K; s++) {
+      var can = 0;
+      for (i = 0; i < N; i++) { var a = C.mem[i].allow[d]; if (!a || a[s]) can++; }
+      if (can < C.req[s]) bad.push(C.names[s]);
+    }
+    if (bad.length) shortDays.push('第 ' + (d + 1) + ' 天 ' + bad.join('、'));
+  }
+  if (shortDays.length) w.push('個人限制或請假讓這些日子的班別沒有足夠的人可排:' + shortDays.slice(0, 5).join(';') + (shortDays.length > 5 ? ' …等 ' + shortDays.length + ' 天' : ''));
+  return w;
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll() { renderConfig(); renderMembers(); renderPrev(); renderRoster(); }
+
+function renderConfig() {
+  $('nMembers').value = S.members.length;
+  $('nDays').value = String(S.days);
+
+  var h = '';
+  S.shifts.forEach(function (s, i) {
+    var c = PAL[s.c % PAL.length];
+    h += '<div class="shiftrow"><div class="top"><span class="tag" style="background:' + c.bg + ';color:' + c.fg + '">' + esc(s.name) + '</span>' +
+      '<button class="small' + (delArmed === i ? ' danger' : '') + '" onclick="removeShift(' + i + ')" aria-label="刪除班別 ' + esc(s.name) + '">' + (delArmed === i ? '確定刪除?' : '刪除') + '</button></div>' +
+      '<div class="fields">' +
+      '<span>每日 <input type="number" min="0" max="20" value="' + s.req + '" onchange="setShift(' + i + ',\'req\',this.value)"> 人</span>' +
+      '<span>貢獻 <input type="number" min="0" step="0.1" value="' + s.weight + '" onchange="setShift(' + i + ',\'weight\',this.value)"></span>' +
+      '</div></div>';
+  });
+  $('shiftList').innerHTML = h;
+
+  $('ruleBox').innerHTML =
+    '<div class="rule"><label><input type="checkbox" ' + (S.stretchOn ? 'checked' : '') + ' onchange="setRule(\'stretchOn\',this.checked)"> 連續上班</label>' +
+    '<input type="number" min="1" max="31" value="' + S.sMin + '" onchange="setRule(\'sMin\',this.value)"> ~ <input type="number" min="1" max="31" value="' + S.sMax + '" onchange="setRule(\'sMax\',this.value)"> 天</div>' +
+    '<div class="rule"><label><input type="checkbox" ' + (S.tolOn ? 'checked' : '') + ' onchange="setRule(\'tolOn\',this.checked)"> 貢獻值允許誤差 ±</label>' +
+    '<input type="number" min="0" max="100" value="' + S.tol + '" onchange="setRule(\'tol\',this.value)"> %</div>' +
+    '<div class="hint">月初、月底被截斷的連班不受下限限制;請假與個人限制造成的連班過長或過短不算違規。</div>';
+
+  var m = '<table class="matrix"><tr><th>前一天 ↓ \\ 隔天 →</th>';
+  S.shifts.forEach(function (t) { m += '<th>' + esc(t.name) + '</th>'; });
+  m += '</tr>';
+  S.shifts.forEach(function (f) {
+    m += '<tr><th>' + esc(f.name) + '</th>';
+    S.shifts.forEach(function (t) {
+      var k = f.name + '>' + t.name;
+      m += '<td><input type="checkbox" aria-label="' + esc(f.name) + ' 後不可接 ' + esc(t.name) + '" ' + (S.forbid[k] ? 'checked' : '') + ' onchange="toggleForbid(\'' + esc(f.name) + '\',\'' + esc(t.name) + '\',this.checked)"></td>';
+    });
+    m += '</tr>';
+  });
+  $('matrixBox').innerHTML = m + '</table>';
+
+  var fw = feasibility();
+  $('feasBox').innerHTML = fw.length
+    ? '<div class="box warn">以下設定可能導致排不出完全符合的班表(仍可嘗試排班):<ul>' + fw.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'
+    : '<div class="box ok">以目前設定,沒有發現明顯的不可行情況。</div>';
+}
+
+function renderMembers() {
+  var h = '';
+  S.members.forEach(function (mem, i) {
+    var rules = '';
+    mem.rules.forEach(function (r, ri) {
+      var range = r.s === r.e ? '第 ' + r.s + ' 天' : '第 ' + r.s + '~' + r.e + ' 天';
+      rules += '<div class="chip"><span>' + range + ' 只能 [' + esc(r.allow.join(', ')) + ']</span><button class="small" onclick="removeMemberRule(' + i + ',' + ri + ')" aria-label="刪除個人限制">×</button></div>';
+    });
+    if (!rules) rules = '<span class="hint">尚無個人限制</span>';
+    var leaves = '';
+    mem.leaves.forEach(function (l, li) {
+      var range = l.s === l.e ? '第 ' + l.s + ' 天' : '第 ' + l.s + '~' + l.e + ' 天';
+      leaves += '<div class="chip leave"><span>' + range + ' 請假(' + (l.e - l.s + 1) + ' 天)</span><button class="small" onclick="removeLeave(' + i + ',' + li + ')" aria-label="刪除請假">×</button></div>';
+    });
+    if (!leaves) leaves = '<span class="hint">尚無請假</span>';
+    var checks = '<label><input type="checkbox" name="rc_' + i + '" value="OFF"> OFF</label>';
+    S.shifts.forEach(function (s) { checks += '<label><input type="checkbox" name="rc_' + i + '" value="' + esc(s.name) + '"> ' + esc(s.name) + '</label>'; });
+    h += '<div class="mcard"><div class="head"><input type="text" value="' + esc(mem.name) + '" aria-label="員工姓名" onchange="setMemberName(' + i + ',this.value)">' +
+      '<span class="hint" style="white-space:nowrap">基礎貢獻</span><input type="number" min="0" step="0.5" value="' + mem.bonus + '" style="width:64px" aria-label="基礎貢獻" onchange="setMemberBonus(' + i + ',this.value)"></div>' +
+      '<div class="sub">個人限制</div><div style="display:flex;flex-direction:column;gap:4px">' + rules + '</div>' +
+      '<div class="addrule"><div class="row"><input type="number" min="1" max="31" placeholder="起" id="rs_' + i + '" style="width:60px"> ~ <input type="number" min="1" max="31" placeholder="迄" id="re_' + i + '" style="width:60px"><span class="hint">只能排:</span></div>' +
+      '<div class="checks">' + checks + '</div><button class="small" onclick="addMemberRule(' + i + ')">加入限制</button></div>' +
+      '<div class="sub">請假(喪假等)</div><div style="display:flex;flex-direction:column;gap:4px">' + leaves + '</div>' +
+      '<div class="addrule"><div class="row"><input type="number" min="1" max="31" placeholder="起" id="ls_' + i + '" style="width:60px"> ~ <input type="number" min="1" max="31" placeholder="迄" id="le_' + i + '" style="width:60px"><button class="small" onclick="addLeave(' + i + ')">加入請假</button></div></div></div>';
+  });
+  $('memberGrid').innerHTML = h;
+}
+
+function renderPrev() {
+  var h = '<table class="prev"><tr><th>員工</th><th>倒數第 3 天</th><th>倒數第 2 天</th><th>最後一天</th></tr>';
+  S.members.forEach(function (m, i) {
+    h += '<tr><td class="n">' + esc(m.name) + '</td>';
+    for (var j = 0; j < 3; j++) {
+      h += '<td><select aria-label="' + esc(m.name) + ' 上月' + ['倒數第 3 天', '倒數第 2 天', '最後一天'][j] + '" onchange="setPrev(' + i + ',' + j + ',this.value)">' +
+        '<option value="">—</option><option value="OFF"' + (m.prev[j] === 'OFF' ? ' selected' : '') + '>OFF</option>';
+      S.shifts.forEach(function (sh) { h += '<option value="' + esc(sh.name) + '"' + (m.prev[j] === sh.name ? ' selected' : '') + '>' + esc(sh.name) + '</option>'; });
+      h += '</select></td>';
+    }
+    h += '</tr>';
+  });
+  $('prevBox').innerHTML = h + '</table>';
+}
+
+function leaveFlags(i) {
+  var f = new Uint8Array(S.days);
+  S.members[i].leaves.forEach(function (l) { for (var x = l.s; x <= l.e; x++) if (x >= 1 && x <= S.days) f[x - 1] = 1; });
+  return f;
+}
+
+function renderRoster() {
+  var A = analyze(), C = A.C, D = C.days, N = C.N, i, d, s;
+  var anyPrev = S.members.some(function (m) { return m.prev.some(function (v) { return v; }); });
+  var h = '<thead><tr><th class="name">員工</th>';
+  if (anyPrev) h += '<th style="background:#475569;min-width:30px;font-size:11px">上月<br>-3</th><th style="background:#475569;min-width:30px;font-size:11px">上月<br>-2</th><th style="background:#475569;min-width:30px;font-size:11px">上月<br>-1</th>';
+  for (d = 1; d <= D; d++) h += '<th style="min-width:44px">' + d + '</th>';
+  for (s = 1; s < C.K1; s++) h += '<th style="background:#334155;padding:4px 8px">' + esc(C.names[s]) + '</th>';
+  h += '<th style="background:#334155;padding:4px 8px">上班天數</th><th style="background:#334155;padding:4px 8px">貢獻值<br>(目標)</th></tr></thead><tbody>';
+  for (i = 0; i < N; i++) {
+    var p = A.per[i], lf = leaveFlags(i);
+    h += '<tr><td class="name">' + esc(S.members[i].name) + '</td>';
+    if (anyPrev) S.members[i].prev.forEach(function (v) {
+      h += '<td style="color:#64748b;font-size:11px;background:#f8fafc">' + (v || '·') + '</td>';
+    });
+    for (d = 0; d < D; d++) {
+      var cur = S.roster[i][d], pal = colorOf(cur), bad = p.marks[d];
+      var style = pal ? 'background:' + pal.bg + ';color:' + pal.fg : 'background:#f1f5f9;color:#475569';
+      var cls = (bad ? 'bad ' : '') + (lf[d] && !bad ? 'leave' : '');
+      h += '<td><select class="' + cls + '" style="' + style + '" ' + (lf[d] ? 'title="請假"' : '') + ' onchange="onCell(' + i + ',' + d + ',this.value)" aria-label="' + esc(S.members[i].name) + ' 第 ' + (d + 1) + ' 天">';
+      h += '<option value="OFF"' + (cur === 'OFF' ? ' selected' : '') + '>' + (lf[d] ? '假' : 'OFF') + '</option>';
+      S.shifts.forEach(function (sh) { h += '<option value="' + esc(sh.name) + '"' + (cur === sh.name ? ' selected' : '') + '>' + esc(sh.name) + '</option>'; });
+      h += '</select></td>';
+    }
+    for (s = 1; s < C.K1; s++) {
+      var dv = p.devs[s], o = Math.abs(dv) > 2.5001;
+      h += '<td class="sum' + (o ? ' out' : '') + '" title="目標約 ' + p.tc[s].toFixed(1) + '(只算沒有個人限制的日子)">' + p.counts[s] + '</td>';
+    }
+    var wdOut = !p.loose && Math.abs(p.wd - p.wdT) > 1.5;
+    h += '<td class="sum' + (wdOut ? ' out' : '') + '" title="目標約 ' + p.wdT.toFixed(1) + ' 天">' + p.wd + '</td>';
+    h += '<td class="sum' + (p.out ? ' out' : '') + '" title="班別貢獻 ' + p.w.toFixed(1) + ' + 基礎貢獻 ' + p.bonus.toFixed(1) + '">' + p.tot.toFixed(1) + ' <span class="hint">(' + p.T.toFixed(1) + ')</span></td></tr>';
+  }
+  h += '</tbody><tfoot><tr><td class="name">每日出勤</td>' + (anyPrev ? '<td colspan="3"></td>' : '');
+  for (d = 0; d < D; d++) h += '<td class="' + (A.covBad[d] ? 'covbad' : '') + '" title="' + (A.covBad[d] ? '各班別人數與需求不符' : '') + '">' + A.cov[d] + '</td>';
+  h += '<td colspan="' + (C.K + 2) + '" class="sum" style="font-weight:400;color:#64748b">需求每日 ' + C.W + ' 人</td></tr></tfoot>';
+  $('rosterTable').innerHTML = h;
+
+  var hb = $('hardBadge'), fb = $('fairBadge'), wb = $('wdBadge');
+  if (rosterIsEmpty()) {
+    hb.className = 'badge idle'; hb.textContent = '尚未排班 · 按「自動排班」開始'; fb.style.display = 'none'; wb.style.display = 'none';
+  } else {
+    hb.className = 'badge ' + (A.totalHard ? 'bad' : 'ok');
+    hb.textContent = '硬性違規:' + A.totalHard + ' 處';
+    if (A.wdMax >= A.wdMin) {
+      wb.style.display = ''; wb.className = 'badge ' + (A.wdMax - A.wdMin <= 2 ? 'ok' : 'warn');
+      wb.textContent = '上班天數 ' + A.wdMin + '~' + A.wdMax + ' 天';
+    } else wb.style.display = 'none';
+    if (C.tolOn) {
+      fb.style.display = '';
+      fb.className = 'badge ' + (A.fairBad ? 'warn' : 'ok');
+      fb.textContent = A.fairBad ? '貢獻值超出範圍:' + A.fairBad + ' 人' : '貢獻值皆在範圍內';
+    } else fb.style.display = 'none';
+  }
+  showNote(A);
+}
+
+function showNote(A) {
+  var box = $('genMsgBox');
+  if (!genNote) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  if (A.totalHard === 0) {
+    box.innerHTML = '<div class="box ok">所有硬性規則都符合(銜接限制、個人限制、連班天數、每日人數)。</div>';
+    return;
+  }
+  var list = A.msgs.slice(0, 12).map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('');
+  var more = A.msgs.length > 12 ? '<li>…還有 ' + (A.msgs.length - 12) + ' 項</li>' : '';
+  box.innerHTML = '<div class="box bad">仍有 ' + A.totalHard + ' 處硬性違規(紅色格子)。可以再按一次重排、放寬規則,或手動調整:<ul>' + list + more + '</ul></div>';
+}
+
+/* ---------- 自動排班 ---------- */
+function startGenerate() {
+  if (gen) return;
+  ensureRoster();
+  var C = Solver.compile(S), box = $('genMsgBox');
+  genNote = false;
+  if (C.W === 0) { box.style.display = ''; box.innerHTML = '<div class="box warn">請先設定每日班別需求人數。</div>'; return; }
+  if (C.N < 2) { box.style.display = ''; box.innerHTML = '<div class="box warn">至少需要 2 位成員。</div>'; return; }
+  box.style.display = 'none'; box.innerHTML = '';
+  gen = { sv: Solver.create(C, { attempts: 3, iters: 400000 }), C: C };
+  $('genBtn').disabled = true; $('genBtn').textContent = '排班計算中…';
+  $('progWrap').style.display = ''; $('progBar').style.width = '0';
+  (function tick() {
+    var r = gen.sv.step(25000);
+    $('progBar').style.width = Math.round(r.progress * 100) + '%';
+    if (r.done) finishGenerate(); else setTimeout(tick, 0);
+  })();
+}
+function finishGenerate() {
+  var res = gen.sv.result(), C = gen.C;
+  S.roster = res.rows.map(function (row) { return Array.prototype.map.call(row, function (v) { return C.names[v]; }); });
+  gen = null; genNote = true;
+  $('genBtn').disabled = false; $('genBtn').textContent = '自動排班';
+  $('progWrap').style.display = 'none';
+  save(); renderRoster();
+}
+
+/* ---------- 匯出入 ---------- */
+function download(name, text, type) {
+  var blob = new Blob([text], { type: type }), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function exportCSV() {
+  var A = analyze(), C = A.C, D = C.days, head = ['員工'], d, s, i;
+  for (d = 1; d <= D; d++) head.push('第' + d + '天');
+  for (s = 1; s < C.K1; s++) head.push(C.names[s] + ' 次數');
+  head.push('上班天數', '基礎貢獻', '貢獻值', '貢獻值目標');
+  var out = '﻿' + head.map(csvCell).join(',') + '\n';
+  for (i = 0; i < C.N; i++) {
+    var p = A.per[i], row = [S.members[i].name].concat(S.roster[i]);
+    for (s = 1; s < C.K1; s++) row.push(p.counts[s]);
+    row.push(p.wd, p.bonus.toFixed(1), p.tot.toFixed(1), p.T.toFixed(1));
+    out += row.map(csvCell).join(',') + '\n';
+  }
+  download('roster_' + Date.now() + '.csv', out, 'text/csv;charset=utf-8;');
+}
+function exportJSON() { download('roster_settings_' + Date.now() + '.json', JSON.stringify(S, null, 1), 'application/json'); }
+function importJSON(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    try { adopt(JSON.parse(rd.result)); ensureRoster(); genNote = false; save(); renderAll(); }
+    catch (e) { toast('匯入失敗:檔案格式不正確。'); }
+    input.value = '';
+  };
+  rd.readAsText(f);
+}
+
+window.addEventListener('load', function () { load(); ensureRoster(); renderAll(); });
+</script>
+</body>
+</html>

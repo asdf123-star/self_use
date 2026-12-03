@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>公差勤務派遣產生器</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1d2330;--mut:#6b7280;--bd:#d9dde5;--ac:#2563eb;--ac2:#fff;--dg:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1c212b;--tx:#e8ebf0;--mut:#9aa3b2;--bd:#323a48;--ac:#5b8def;--ac2:#0b1020;--dg:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1c212b;--tx:#e8ebf0;--mut:#9aa3b2;--bd:#323a48;--ac:#5b8def;--ac2:#0b1020;--dg:#f87171;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}
+button.pri,.tabs button.on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row .lab{flex:1 1 120px;min-width:90px;font-weight:600}
+.slots{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:8px}
+.slot{display:flex;gap:6px;flex-wrap:wrap}
+.slot select{flex:1 1 110px}.slot select.cat{flex:0 0 82px}.slot input{flex:1 1 80px;min-width:0}
+.tag{font-size:12px;color:var(--mut)}
+.del{color:var(--dg)}
+textarea{width:100%;min-height:140px;resize:vertical}
+.hint{color:var(--mut);font-size:14px}
+.hide{display:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>公差勤務派遣產生器</h1>
+<div class="tabs"><button id="t1" class="on">派遣</button><button id="t2">人員設定</button></div>
+
+<section id="p1">
+  <div class="card"><div class="tag">標題（自動帶入日期）</div><div id="title" style="font-weight:600"></div>
+ <div class="bar" style="margin:8px 0 0"><button id="ed">編輯模板</button></div>
+ <div id="tpl" class="hide" style="margin-top:8px">
+  <div class="row"><input id="tt" style="flex:1 1 200px" placeholder="標題，{日}會換成日期"><select id="to"><option value="0">今天</option><option value="1">明天</option><option value="2">後天</option></select></div>
+  <div class="hint" style="margin-top:4px">下方每個項目可改圖示、名稱、類型、群組、順序。</div>
+  <div class="bar"><button id="rst">還原預設模板</button></div>
+ </div></div>
+  <div id="rows"></div>
+  <div class="card">
+    <div class="tag">手動新增勤務項目</div>
+    <div class="row" style="margin-top:6px">
+      <input id="ni" placeholder="圖示" value="📌" style="flex:0 0 64px;text-align:center">
+      <input id="nn" placeholder="項目名稱" style="flex:1 1 120px">
+      <select id="nt"><option value="n">一般</option><option value="g">含時段／位置</option></select>
+      <button id="add">新增</button>
+    </div>
+  </div>
+  <div class="card"><div class="tag">結尾文字</div><input id="foot" style="width:100%;margin-top:6px"></div>
+  <div class="bar"><button class="pri" id="gen">一鍵生成並複製</button><button id="reset">清空所選人員</button></div>
+  <textarea id="out" readonly placeholder="生成的內容會顯示在這裡"></textarea>
+  <div class="hint" id="msg"></div>
+</section>
+
+<section id="p2" class="hide">
+  <div class="card">
+    <div class="tag">人員名單（每行一位，或用逗號分隔）</div>
+    <div class="row" style="margin:8px 0"><input id="nc" placeholder="新增項目（例如：後勤部門、待退人員、社畜等）" style="flex:1 1 140px"><button id="addc">新增項目</button></div>
+    <div id="pg"></div>
+    <div class="bar"><button class="pri" id="sp">儲存名單</button></div>
+    <div class="hint" id="pm"></div>
+    <div class="hint" id="cs"></div>
+  </div>
+</section>
+</main>
+<script>
+var K1="roster_people_v1",K2="roster_rows_v1",K3="roster_foot_v1";
+var DF="以上同仁如有問題請向本人反應，謝謝。";
+function ld(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}mark()}
+var READY=false,DBR=null,TM=null;
+var SYNC=["roster_people_v2","roster_rows_v1","roster_foot_v1","roster_tt_v1","roster_to_v1"];
+function push(){if(!DBR)return;var o={};SYNC.forEach(function(k){var v=null;try{v=localStorage.getItem(k)}catch(e){}if(v!=null)o[k]=v});o.t=Date.now();DBR.set(o).then(function(){try{localStorage.removeItem("roster_dirty")}catch(e){}}).catch(function(){})}
+function mark(){if(!READY)return;try{localStorage.setItem("roster_dirty","1")}catch(e){}if(!DBR)return;clearTimeout(TM);TM=setTimeout(push,800)}
+var DEF={"主管":["陳指揮官","林副指揮官","張主任","黃副主任"],"軍官":["王排長","李排長","劉連長","吳副連長","蔡輔導長","鄭副排長","許參謀","楊參謀"],"士官兵":["曉如","博楷","程威","琬蓁","昱任","定翰","宗翰","承恩","柏宇","冠廷","家豪","彥廷","詠晴","雅婷","佳穎","怡君","俊傑","哲瑋","姿穎","品妍"]};
+function cnt(o){return Object.keys(o).reduce(function(a,c){return a+(o[c]||[]).length},0)}
+var people=(function(){var o=ld("roster_people_v2",null),s=ld("roster_seeded",false);if(o&&(s||cnt(o)>0)){sv("roster_seeded",true);return o}o=JSON.parse(JSON.stringify(DEF));sv("roster_people_v2",o);sv("roster_seeded",true);return o})();
+var CATS=Object.keys(people);
+if(!ld("roster_rs1",false)){var OR=["曉如","博楷","程威","琬蓁","昱任","定翰","宗翰","承恩","柏宇","冠廷","家豪","彥廷","詠晴","雅婷","佳穎","怡君","俊傑","哲瑋","姿穎","品妍"];var cur=people["士官兵"]||[];people["士官兵"]=OR.concat(cur.filter(function(x){return OR.indexOf(x)<0}));sv("roster_people_v2",people);sv("roster_rs1",true);CATS=Object.keys(people)}
+if(false){var RM=["曉如","博楷","程威","琬蓁","昱任","定翰"];CATS.forEach(function(c){people[c]=(people[c]||[]).filter(function(x){return RM.indexOf(x)<0})});sv("roster_people_v2",people);var rr=ld(K2,null);if(rr){rr.forEach(function(r){(r.s||[]).forEach(function(s){if(s&&RM.indexOf(s.p)>-1)s.p=""})});sv(K2,rr)}sv("roster_rm1",true)}
+function defCat(){return CATS.indexOf("士官兵")>-1?"士官兵":(CATS[CATS.length-1]||"")}
+var ICO={"FO":"🧹","監伙":"👨‍🍳","早餐":"🌅","午餐":"☀️","晚餐":"🌙","查哨":"🔦"};
+function ico(r){return r.i||ICO[r.l]||"📌"}
+function gi(r){return r.gi||(r.g=="打飯"?"🍱":"")}
+function allP(){return CATS.reduce(function(a,c){return a.concat(people[c]||[])},[])}
+function catOf(p){for(var i=0;i<CATS.length;i++)if((people[CATS[i]]||[]).indexOf(p)>-1)return CATS[i];return null}
+var rows=ld(K2,null)||[
+ {l:"FO",c:0,s:[]},{l:"監伙",c:0,s:[]},
+ {l:"早餐",g:"打飯",c:0,s:[]},{l:"午餐",g:"打飯",c:0,s:[]},{l:"晚餐",g:"打飯",c:0,s:[]},
+ {l:"查哨",k:1,c:0,s:[]}];
+var $=function(i){return document.getElementById(i)};
+var TT=ld("roster_tt_v1","明（{日}）日公差勤務派遣"),TO=ld("roster_to_v1",1),EDIT=false;
+function ttl(){var d=new Date(Date.now()+864e5*TO);return TT.replace(/\{日\}/g,d.getDate())}
+function ut(){$("title").textContent=ttl()}
+ut();
+$("tt").value=TT;$("to").value=TO;
+$("tt").oninput=function(){TT=this.value;sv("roster_tt_v1",TT);ut()};
+$("to").onchange=function(){TO=+this.value;sv("roster_to_v1",TO);ut()};
+$("ed").onclick=function(){EDIT=!EDIT;$("ed").className=EDIT?"pri":"";$("ed").textContent=EDIT?"完成編輯":"編輯模板";$("tpl").classList.toggle("hide",!EDIT);render()};
+$("rst").onclick=function(){rows=[{l:"FO",c:0,s:[]},{l:"監伙",c:0,s:[]},{l:"早餐",g:"打飯",c:0,s:[]},{l:"午餐",g:"打飯",c:0,s:[]},{l:"晚餐",g:"打飯",c:0,s:[]},{l:"查哨",k:1,c:0,s:[]}];save();TT="明（{日}）日公差勤務派遣";TO=1;sv("roster_tt_v1",TT);sv("roster_to_v1",TO);$("tt").value=TT;$("to").value=TO;ut();render()};
+$("foot").value=ld(K3,DF);
+$("foot").oninput=function(){sv(K3,this.value)};
+
+function tab(n){$("p1").classList.toggle("hide",n!=1);$("p2").classList.toggle("hide",n!=2);
+ $("t1").className=n==1?"on":"";$("t2").className=n==2?"on":"";}
+$("t1").onclick=function(){tab(1);render()};$("t2").onclick=function(){tab(2)};
+
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function render(){
+ var box=$("rows");box.innerHTML="";
+ if(!allP().length){var h=el("div","card hint","尚未設定人員，請先到「人員設定」分頁輸入名單。");box.appendChild(h)}
+ rows.forEach(function(r,i){
+  var c=el("div","card"),top=el("div","row");
+  if(EDIT){
+   var ii=el("input");ii.value=ico(r);ii.style.cssText="flex:0 0 56px;text-align:center";ii.oninput=function(){r.i=ii.value.trim();save()};
+   var ni=el("input");ni.value=r.l;ni.style.cssText="flex:1 1 90px;min-width:0";ni.oninput=function(){r.l=ni.value;save()};
+   top.appendChild(ii);top.appendChild(ni);
+  }else{top.appendChild(el("div","lab",ico(r)+" "+r.l))}
+  if(!EDIT&&r.g)top.appendChild(el("span","tag",(gi(r)?gi(r)+" ":"")+r.g));
+  var sel=el("select");
+  for(var n=0;n<=10;n++){var o=el("option",null,n+" 人");o.value=n;sel.appendChild(o)}
+  sel.value=r.c;
+  sel.onchange=function(){r.c=+sel.value;save();render()};
+  top.appendChild(sel);
+  if(EDIT){
+   var ty=el("select"),o1=el("option",null,"一般"),o2=el("option",null,"含時段／位置");o1.value="0";o2.value="1";ty.appendChild(o1);ty.appendChild(o2);ty.value=r.k?"1":"0";
+   ty.onchange=function(){r.k=+ty.value;save();render()};
+   var up=el("button",null,"↑"),dn=el("button",null,"↓");
+   up.onclick=function(){if(i>0){rows.splice(i-1,0,rows.splice(i,1)[0]);save();render()}};
+   dn.onclick=function(){if(i<rows.length-1){rows.splice(i+1,0,rows.splice(i,1)[0]);save();render()}};
+   top.appendChild(up);top.appendChild(dn);
+   var gr=el("div","row");gr.style.cssText="width:100%;margin-top:6px";
+   var gni=el("input");gni.placeholder="群組圖示";gni.value=r.gi||"";gni.style.cssText="flex:0 0 72px;text-align:center";gni.oninput=function(){r.gi=gni.value.trim();save()};
+   var gn=el("input");gn.placeholder="群組名稱（選填，如 打飯）";gn.value=r.g||"";gn.style.cssText="flex:1 1 120px;min-width:0";gn.oninput=function(){r.g=gn.value.trim()||undefined;save()};
+   gr.appendChild(ty);gr.appendChild(gni);gr.appendChild(gn);top.appendChild(gr);
+  }
+  var del=el("button","del","刪除");
+  del.onclick=function(){rows.splice(i,1);save();render()};
+  top.appendChild(del);c.appendChild(top);
+  var sl=el("div","slots");
+  for(var j=0;j<r.c;j++){(function(j){
+   var s=r.s[j]=r.s[j]||{p:"",t:"",l:""};
+   var w=el("div","slot"),cs=el("select","cat"),ps=el("select");
+   CATS.forEach(function(c){var o=el("option",null,c);o.value=c;cs.appendChild(o)});
+   if(!s.c||CATS.indexOf(s.c)<0)s.c=catOf(s.p)||defCat();cs.value=s.c;
+   function fill(){ps.innerHTML="";var o0=el("option",null,"選人員");o0.value="";ps.appendChild(o0);
+    (people[s.c]||[]).forEach(function(p){var o=el("option",null,p);o.value=p;ps.appendChild(o)});
+    ps.value=(people[s.c]||[]).indexOf(s.p)>-1?s.p:""}
+   fill();
+   cs.onchange=function(){s.c=cs.value;s.p="";fill();save()};
+   ps.onchange=function(){s.p=ps.value;save()};
+   w.appendChild(cs);w.appendChild(ps);
+   if(r.k){
+    var t=el("input");t.placeholder="時段 如 12-13";t.value=s.t;t.oninput=function(){s.t=t.value;save()};
+    var l=el("input");l.placeholder="位置";l.value=s.l;l.oninput=function(){s.l=l.value;save()};
+    w.appendChild(t);w.appendChild(l);
+   }
+   sl.appendChild(w);
+  })(j)}
+  if(r.c)c.appendChild(sl);
+  box.appendChild(c);
+ });
+}
+function save(){sv(K2,rows)}
+$("add").onclick=function(){
+ var n=$("nn").value.trim();if(!n)return;
+ rows.push({l:n,i:$("ni").value.trim()||"📌",k:$("nt").value=="g"?1:0,c:0,s:[]});$("nn").value="";save();render();
+};
+$("reset").onclick=function(){rows.forEach(function(r){r.c=0;r.s=[]});save();render();$("out").value="";$("msg").textContent=""};
+
+$("gen").onclick=function(){
+ var L=[$("title").textContent,""],last=null;
+ rows.forEach(function(r){
+  var f=r.s.slice(0,r.c).filter(function(s){return s&&s.p});
+  if(!f.length)return;
+  if(r.g){if(r.g!==last)L.push(gi(r)+r.g);last=r.g}else last=null;
+  var I=ico(r);
+  if(r.k){f.forEach(function(s){L.push(I+r.l+"："+s.p+(s.t?"（"+s.t+"）":"")+(s.l||""))})}
+  else L.push(I+r.l+"："+f.map(function(s){return s.p}).join("、"));
+ });
+ L.push("",$("foot").value);
+ var txt=L.join("\n");$("out").value=txt;
+ var ok=false;
+ try{$("out").select();ok=document.execCommand("copy")}catch(e){}
+ if(!ok&&navigator.clipboard){navigator.clipboard.writeText(txt).then(function(){$("msg").textContent="已複製，可直接貼到群組。"},function(){$("msg").textContent="請長按上方內容手動複製。"});return}
+ $("msg").textContent=ok?"已複製，可直接貼到群組。":"請長按上方內容手動複製。";
+};
+
+function collect(){var seen={};CATS.forEach(function(c){var ta=$("pp_"+c);if(!ta)return;var a=ta.value.split(/[\n,，、]+/).map(function(x){return x.trim()}).filter(Boolean);people[c]=a.filter(function(x){if(seen[x])return false;seen[x]=1;return true})})}
+function cp(ta,m){ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}
+ if(!ok&&navigator.clipboard){navigator.clipboard.writeText(ta.value).then(function(){$("pm").textContent="已複製「"+m+"」名單。"},function(){$("pm").textContent="請長按文字框手動複製。"});return}
+ $("pm").textContent=ok?"已複製「"+m+"」名單。":"請長按文字框手動複製。"}
+function renderPG(){var g=$("pg");g.innerHTML="";
+ CATS.forEach(function(c){
+  var h=el("div","row");h.style.marginTop="10px";
+  h.appendChild(el("div","lab",c));
+  var a=el("textarea");a.id="pp_"+c;a.style.minHeight="90px";a.value=(people[c]||[]).join("\n");a.oninput=function(){collect();sv("roster_people_v2",people);$("pm").textContent="已自動儲存。"};
+  var b1=el("button",null,"複製");b1.onclick=function(){cp(a,c)};
+  var b2=el("button",null,"清空");b2.onclick=function(){a.value="";collect();sv("roster_people_v2",people);$("pm").textContent="已清空「"+c+"」並儲存。"};
+  var b3=el("button","del","刪除");b3.onclick=function(){collect();delete people[c];CATS=Object.keys(people);sv("roster_people_v2",people);renderPG();$("pm").textContent="已刪除項目「"+c+"」。"};
+  h.appendChild(b1);h.appendChild(b2);h.appendChild(b3);g.appendChild(h);g.appendChild(a)})}
+renderPG();
+$("addc").onclick=function(){var n=$("nc").value.trim();if(!n)return;collect();
+ if(people[n]){$("pm").textContent="已有同名項目。";return}
+ people[n]=[];CATS=Object.keys(people);sv("roster_people_v2",people);$("nc").value="";renderPG();$("pm").textContent="已新增項目「"+n+"」。"};
+$("sp").onclick=function(){collect();var n=0;CATS.forEach(function(c){n+=people[c].length});sv("roster_people_v2",people);$("pm").textContent="已儲存 "+n+" 位人員。"};
+function apply(o){SYNC.forEach(function(k){if(o[k]!=null){try{localStorage.setItem(k,o[k])}catch(e){}}});
+ people=ld("roster_people_v2",people);CATS=Object.keys(people);
+ rows=ld(K2,rows);TT=ld("roster_tt_v1",TT);TO=ld("roster_to_v1",TO);
+ $("foot").value=ld(K3,DF);$("tt").value=TT;$("to").value=TO;ut();renderPG();render()}
+render();
+READY=true;
+(async function(){var cs=$("cs");cs.textContent="目前只存在這個瀏覽器。";
+ try{var cl=window.claude;if(!cl||!cl.use)return;
+  var us=await cl.use("user"),db=await cl.use("db");if(!us||!db)return;
+  var id=await us.id();if(!id)return;
+  var ref=db.doc("data/users/"+id+"/state");
+  var snap=await ref.get();
+  var dirty=localStorage.getItem("roster_dirty")==="1";
+  DBR=ref;
+  if(snap.exists&&!dirty){apply(snap.data())}else{push()}
+  cs.textContent="☁️ 修改會自動儲存並同步，換裝置也能用。";
+ }catch(e){}})();
+</script>
+</body>
+</html>

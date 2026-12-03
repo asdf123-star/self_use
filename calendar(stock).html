@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>週期行事曆</title>
+<style>
+:root{--bg:#f3f5f4;--surface:#fff;--ink:#1d2a2a;--mute:#6b7a79;--line:#d9e0de;--accent:#1f7a6d;--accent-ink:#fff;--soft:#e2f1ee;--warn:#c4472f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a1a;--surface:#1b2626;--ink:#e6efed;--mute:#8fa09e;--line:#2e3d3c;--accent:#4cc2af;--accent-ink:#0b1a17;--soft:#1f3532;--warn:#ff8a70}}
+:root[data-theme="dark"]{--bg:#121a1a;--surface:#1b2626;--ink:#e6efed;--mute:#8fa09e;--line:#2e3d3c;--accent:#4cc2af;--accent-ink:#0b1a17;--soft:#1f3532;--warn:#ff8a70}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:800px){main{grid-template-columns:1.15fr 1fr;align-items:start}}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:0 0 12px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.link{border:0;background:none;color:var(--mute);padding:4px 6px;font-size:14px}
+button.link.del{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd{text-align:center;color:var(--mute);font-size:13px;padding:4px 0}
+.day{aspect-ratio:1/1;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px;border-radius:8px;border:1px solid transparent;background:none}
+.day.other{opacity:.35}
+.day.today{border-color:var(--accent)}
+.day.sel{background:var(--accent);color:var(--accent-ink)}
+.dots{display:flex;gap:2px;height:6px}.dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.day.sel .dot{background:var(--accent-ink)}.dot.done{opacity:.35}
+ul{list-style:none;margin:0;padding:0}
+li.task{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+li.task:first-child{border-top:0}
+li.task input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none}
+li.task .t{flex:1;min-width:0;overflow-wrap:anywhere}
+li.task.done .ttl{text-decoration:line-through;color:var(--mute)}
+.tag{font-size:12px;color:var(--mute);display:block}
+.empty{color:var(--mute);padding:8px 0}
+.sub{font-size:14px;color:var(--mute);margin:18px 0 4px;font-weight:600}
+.prog{display:flex;align-items:center;gap:8px;margin-top:6px}
+.prog input{flex:1;min-width:0;accent-color:var(--accent)}
+.prog output{font-size:13px;color:var(--mute);min-width:42px;text-align:right}
+li.task .nt{margin:0;font-size:14px;padding:6px 8px;flex:1;min-width:0}
+.notes{margin:8px 0 0;padding:0;border-left:2px solid var(--line)}
+.notes li{display:flex;gap:8px;align-items:baseline;padding:2px 0 2px 10px;font-size:14px}
+.notes time{color:var(--mute);font-size:12px;flex:none;font-variant-numeric:tabular-nums}
+.notes .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.notes li.sys .tx{color:var(--mute)}
+.notes button.link{padding:0 4px}
+.addnote{display:flex;gap:6px;margin-top:8px}
+.acts{display:flex;gap:4px;margin-top:4px}
+.dh{font-size:15px;margin:16px 0 2px}
+.rv{margin:0}
+.rvi{padding:6px 0;border-top:1px solid var(--line)}
+.rng{display:flex;gap:8px;align-items:center}
+.stg{margin:4px 0 0}
+.stg li{padding:2px 0}
+.stg label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin:0}
+.prog progress{flex:1;min-width:0;accent-color:var(--accent)}
+.tag.soon{color:#b45309;font-weight:600}
+.tag.late{color:var(--warn);font-weight:600}
+li.task.lsdue{background:var(--soft);border-radius:8px;padding-left:8px;padding-right:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.soon{color:#ffb454}}
+:root[data-theme="dark"] .tag.soon{color:#ffb454}
+.row{display:flex;gap:8px;margin-top:12px}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;color:var(--mute);font-size:14px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.wds{display:flex;gap:6px;flex-wrap:wrap}
+.wds label{display:flex;align-items:center;gap:4px;margin:0;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.hide{display:none}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<section aria-label="月曆">
+  <div class="bar">
+    <div><h1>週期行事曆</h1></div>
+    <span><button id="kBtn">常規任務資料庫</button> <button class="primary" id="addBtn">新增任務</button></span>
+  </div>
+  <div class="bar">
+    <button id="prev" aria-label="上個月">‹</button>
+    <strong id="monthLabel"></strong>
+    <span><button id="todayBtn">今天</button> <button id="next" aria-label="下個月">›</button></span>
+  </div>
+  <div class="grid" id="wdRow"></div>
+  <div class="grid" id="cal"></div>
+  <p class="note"><span id="ipoNote"></span> <button class="link" id="ipoBtn">立即更新申購資料</button></p>
+</section>
+<section aria-label="任務">
+  <details id="lsBox" class="hide" open>
+    <summary style="font-weight:600">不定日期提醒 <span id="lsCnt"></span></summary>
+    <ul id="lsList"></ul>
+  </details>
+  <details id="odBox" class="hide" open>
+    <summary style="color:var(--warn);font-weight:600">過期尚未完成項目 <span id="odCnt"></span></summary>
+    <ul id="odList"></ul>
+  </details>
+  <div class="bar"><button id="dPrev" aria-label="前一天">‹</button><h2 id="dayTitle" style="margin:0"></h2><button id="dNext" aria-label="後一天">›</button></div>
+  <h3 class="sub" style="margin-top:4px">進行中 <span id="cntTodo"></span></h3>
+  <ul id="dayList"></ul>
+  <h3 class="sub">已完成 <span id="cntDone"></span></h3>
+  <ul id="doneList"></ul>
+  <h3 class="sub hide" id="mvHead">已順延到其他日 <span id="cntMv"></span></h3>
+  <ul id="mvList"></ul>
+  <details>
+    <summary>全部任務設定</summary>
+    <ul id="allList"></ul>
+    <h3 class="sub hide" id="arcHead">已刪除的任務（紀錄保留）</h3>
+    <ul id="arcList"></ul>
+  </details>
+  <details id="lwBox" open>
+    <summary style="font-weight:600">備忘：不急的任務 <span id="lwCnt"></span></summary>
+    <p class="note">沒有時限壓力的事，想到就丟進來，有空再做。</p>
+    <div class="addnote"><input type="text" id="lwIn" maxlength="80" style="flex:1;min-width:0" placeholder="新增一件不急的事，按 Enter"><button id="lwAdd">新增</button></div>
+    <ul id="lwList"></ul>
+    <h3 class="sub hide" id="lwDoneHead">已完成 <span id="lwDoneCnt"></span> <button class="link" id="lwClear">清除已完成</button></h3>
+    <ul id="lwDone"></ul>
+  </details>
+  <details id="rvBox">
+    <summary>每日成果回顧（選擇時段）</summary>
+    <label for="rvPre">時段</label>
+    <select id="rvPre">
+      <option value="today">今天</option>
+      <option value="7" selected>最近 7 天</option>
+      <option value="week">本週</option>
+      <option value="month">本月</option>
+      <option value="last">上個月</option>
+      <option value="all">全部</option>
+      <option value="custom">自訂日期…</option>
+    </select>
+    <div class="rng" style="margin-top:8px"><input type="date" id="rvFrom" aria-label="開始日期"><span>到</span><input type="date" id="rvTo" aria-label="結束日期"></div>
+    <p class="note" id="rvSum"></p>
+    <button class="link" id="qBtn">整理舊紀錄（超過 120 天／上上季度）…</button>
+    <label for="rvSel">篩選任務</label>
+    <select id="rvSel"></select>
+    <ul id="rvList"></ul>
+  </details>
+  <p class="note" id="storeNote"></p>
+</section>
+</main>
+
+<dialog id="kDlg">
+  <h2>常規任務資料庫</h2>
+  <p class="note" style="margin:0">把固定會做的任務和它的執行階段先存進資料庫，之後新增任務時直接選就會帶入。</p>
+  <ul id="kList"></ul>
+  <label for="kName">常規任務名稱</label>
+  <input type="text" id="kName" maxlength="20">
+  <label for="kType">預設重複方式（選填）</label>
+  <select id="kType"><option value="">不指定</option><option value="once">只有一次</option><option value="weekly">每週固定星期幾</option><option value="monthly">每月固定幾號</option><option value="interval">每隔 N 天</option><option value="yearly">每年固定日期</option><option value="deadline">有期限</option><option value="loose">定期提醒（日期未定）</option></select>
+  <label for="kStages">執行階段（一行一個，最多 10 個）</label>
+  <textarea id="kStages" rows="4"></textarea>
+  <p class="note" id="kErr" style="color:var(--warn)"></p>
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button id="kClose">關閉</button><button id="kClear">清空表單</button><button class="primary" id="kSave">儲存到資料庫</button></div>
+</dialog>
+
+<dialog id="qDlg">
+  <h2>季度紀錄整理</h2>
+  <p id="qMsg" style="margin:0 0 8px"></p>
+  <p class="note" id="qNote"></p>
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap" id="qBtns"></div>
+</dialog>
+
+<dialog id="ipoDlg">
+  <h2 id="ipoT">申購資料更新失敗</h2>
+  <p id="ipoMsg" style="margin:0 0 8px;white-space:pre-line"></p>
+  <p class="note" id="ipoSub"></p>
+  <div class="row" style="justify-content:flex-end"><button class="primary" id="ipoOk">知道了</button></div>
+</dialog>
+
+<dialog id="cfDlg">
+  <h2>確認</h2>
+  <p id="cfMsg" style="margin:0"></p>
+  <div class="row" style="justify-content:flex-end"><button id="cfNo">取消</button><button class="primary" id="cfYes">確定</button></div>
+</dialog>
+
+<dialog id="mvDlg">
+  <h2>順延任務</h2>
+  <p class="note" id="mvName" style="margin:0"></p>
+  <label for="mvDate">順延到（可選任何日期）</label>
+  <input type="date" id="mvDate">
+  <label for="mvWhy">原因（選填）</label>
+  <input type="text" id="mvWhy" maxlength="60">
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button id="mvCancel">取消</button><button id="mvTom">順延到明天</button><button class="primary" id="mvOk">順延到選定日期</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">新增任務</h2>
+  <label for="fKind">常規任務選擇（選填）</label>
+  <select id="fKind"></select>
+  <label for="fTitle">任務名稱</label>
+  <input type="text" id="fTitle" maxlength="60">
+  <label for="fType">重複方式</label>
+  <select id="fType">
+    <option value="once">只有一次（指定日期）</option>
+    <option value="weekly">每週固定星期幾</option>
+    <option value="monthly">每月固定幾號</option>
+    <option value="interval">每隔 N 天</option>
+    <option value="yearly">每年固定日期</option>
+    <option value="deadline">有期限（完成前每天顯示）</option>
+    <option value="loose">定期提醒（日期未定，每 N 個月）</option>
+  </select>
+  <div id="boxDate"><label for="fDate" id="dateLbl">日期</label><input type="date" id="fDate"></div>
+  <div id="boxLoose" class="hide"><label for="fMonths">每幾個月提醒一次</label><input type="number" id="fMonths" min="1" max="60" value="6"><label for="fLast">上次執行日期（選填）</label><input type="date" id="fLast"><p class="note">不填表示現在就要做。之後不會出現在指定日期，而是到了該做的時候，會在「不定日期提醒」區提醒你，標記已執行後重新計算。</p></div>
+  <div id="boxDue" class="hide"><label for="fDue">期限日期</label><input type="date" id="fDue">
+    <label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="fWarn" checked>期限快到時用橙色醫目提醒</label>
+    <label for="fWarnDays">剩幾天內開始提醒</label><input type="number" id="fWarnDays" min="1" max="60" value="3"><p class="note">完成前，從開始日期到期限日每天都會出現；過了期限還沒完成，會移到「過期尚未完成項目」。</p></div>
+  <div id="boxWeek" class="hide"><label>星期</label><div class="wds" id="fWeek"></div></div>
+  <div id="boxMonth" class="hide"><label for="fMonthDay">每月幾號</label><input type="number" id="fMonthDay" min="1" max="31"><p class="note">設 29～31 號時，若當月沒有該日，會改在當月最後一天。</p></div>
+  <div id="boxInt" class="hide"><label for="fInt">間隔天數</label><input type="number" id="fInt" min="1" max="365" value="14"></div>
+  <label for="fStages">階段（選填，一行一個，最多 10 個）</label>
+  <textarea id="fStages" rows="3" placeholder="例如：
+企劃
+執行
+驗收"></textarea>
+  <p class="note">設定階段後，每次執行都可以逐步勾選，全部完成就算任務完成。</p>
+  <p class="note" id="err" style="color:var(--warn)"></p>
+  <div class="row" style="justify-content:flex-end">
+    <button id="cancel">取消</button>
+    <button class="primary" id="save">儲存</button>
+  </div>
+</dialog>
+
+<script>
+(function(){
+var KEY="routine-calendar-v1",WD=["日","一","二","三","四","五","六"];
+var state={tasks:[],done:{},prog:{},moves:{},dis:{},meta:{lastQ:"",floor:""},kinds:[],later:[]},storageOK=true;
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&Array.isArray(o.tasks)){state.tasks=o.tasks;state.done=o.done||{};state.prog=o.prog||{};state.moves=o.moves||{};state.dis=o.dis||{};state.meta=o.meta||{lastQ:"",floor:""};state.kinds=o.kinds||[];state.later=o.later||[];Object.keys(state.prog).forEach(function(k){var p=state.prog[k];if(p.n){p.notes=p.notes||[];p.notes.push({id:"n"+k,t:null,x:p.n,sys:false})}delete p.n});}}}catch(e){storageOK=false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){storageOK=false;note()}}
+function note(){document.getElementById("storeNote").textContent=storageOK?"資料自動儲存在這個瀏覽器，關閉後重開仍會保留。換裝置或清除瀏覽資料後不會同步。":"無法使用瀏覽器儲存，資料只會保留到關閉頁面為止。"}
+var $=function(i){return document.getElementById(i)};
+function pad(n){return n<10?"0"+n:""+n}
+function fmt(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function parse(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function dim(y,m){return new Date(y,m+1,0).getDate()}
+function occurs(t,s){
+  if(t.ended&&s>=t.ended)return false;
+  if(t.type==="deadline")return s>=t.start&&s<=t.due;
+  var d=parse(s);
+  if(t.type==="once")return t.date===s;
+  if(t.start&&s<t.start)return false;
+  if(t.type==="weekly")return t.weekdays.indexOf(d.getDay())>-1;
+  if(t.type==="monthly")return d.getDate()===Math.min(t.monthDay,dim(d.getFullYear(),d.getMonth()));
+  if(t.type==="interval"){var diff=Math.round((d-parse(t.start))/864e5);return diff>=0&&diff%t.every===0}
+  if(t.type==="yearly"){var b=parse(t.start);return d.getMonth()===b.getMonth()&&(d.getDate()===b.getDate()||(b.getMonth()===1&&b.getDate()===29&&d.getMonth()===1&&d.getDate()===28&&dim(d.getFullYear(),1)===28))}
+  return false;
+}
+function desc(t){
+  if(t.ipo){var q=t.ipo;return "申購截止日 "+t.date+(q.d?"｜抽籤 "+q.d.slice(5):"")+(q.g?"｜撥券 "+q.g.slice(5):"")+(q.m?"｜"+esc(q.m):"")+"｜來源："+esc(q.src)}
+  if(t.type==="loose")return "每 "+t.months+" 個月提醒一次（日期未定）";
+  if(t.type==="deadline"){var n=Math.round((parse(t.due)-parse(fmt(today)))/864e5);return "期限 "+t.due+"（"+(n>0?"剩 "+n+" 天":n===0?"今天截止":"已逾期 "+(-n)+" 天")+"）"}
+  if(t.type==="once")return "單次："+t.date;
+  if(t.type==="weekly")return "每週"+t.weekdays.map(function(i){return WD[i]}).join("、");
+  if(t.type==="monthly")return "每月 "+t.monthDay+" 號";
+  if(t.type==="interval")return "每 "+t.every+" 天（從 "+t.start+" 起）";
+  var b=parse(t.start);return "每年 "+(b.getMonth()+1)+" 月 "+b.getDate()+" 日";
+}
+var today=new Date(),view=new Date(today.getFullYear(),today.getMonth(),1),sel=fmt(today),editing=null;
+
+function doneDay(ik){var ns=(state.prog[ik]&&state.prog[ik].notes)||[],d=null;ns.forEach(function(n){if(n.sys&&n.x==="標記完成"&&n.t)d=fmt(new Date(n.t))});return d||ik.slice(ik.lastIndexOf("|")+1)}
+function ikOf(t,s){return t.type==="deadline"?t.id+"|"+t.start:t.id+"|"+s}
+function overdue(){
+  var r=[],tdy=fmt(today),d=new Date(today),byId={};d.setDate(d.getDate()-60);var lo=fmt(d);if(state.meta.floor&&state.meta.floor>lo)lo=state.meta.floor;
+  state.tasks.forEach(function(t){
+    byId[t.id]=t;
+    if(t.ended)return;
+    if(t.type==="deadline"){var k=t.id+"|"+t.start;if(t.due<tdy&&t.due>=(state.meta.floor||"")&&!state.done[k]&&!state.dis[k])r.push({t:t,ik:k,date:t.due});return}
+    var st=t.created&&t.created>lo?t.created:lo;
+    for(var x=parse(st);fmt(x)<tdy;x.setDate(x.getDate()+1)){
+      var s=fmt(x),ik=t.id+"|"+s;
+      if(!occurs(t,s)||state.done[ik]||state.dis[ik]||state.moves[ik]!==undefined)continue;
+      r.push({t:t,ik:ik,date:s});
+    }
+  });
+  Object.keys(state.moves).forEach(function(ik){
+    var i=ik.lastIndexOf("|"),t=byId[ik.slice(0,i)],to=state.moves[ik];
+    if(t&&!t.ended&&to<tdy&&!state.done[ik]&&!state.dis[ik])r.push({t:t,ik:ik,date:to,from:ik.slice(i+1)});
+  });
+  r.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  return r;
+}
+function hasNotes(k){var p=state.prog[k];return !!(p&&p.notes&&p.notes.length)}
+function inst(s){
+  var r=[],byId={};if(state.meta.floor&&s<state.meta.floor)return r;
+  state.tasks.forEach(function(t){byId[t.id]=t;if(occurs(t,s)){var ik=ikOf(t,s),m=state.moves[ik];if(t.type==="deadline"){if(!(state.done[ik]&&s>doneDay(ik))&&(!t.ended||state.done[ik]||hasNotes(ik)))r.push({t:t,ik:ik})}else if((m===undefined||m===s)&&(!t.ended||state.done[ik]||hasNotes(ik)))r.push({t:t,ik:ik})}});
+  Object.keys(state.moves).forEach(function(ik){var i=ik.lastIndexOf("|"),t=byId[ik.slice(0,i)];if(t&&state.moves[ik]===s&&ik.slice(i+1)!==s)r.push({t:t,ik:ik})});
+  return r;
+}
+function movedOut(s){
+  var r=[];
+  state.tasks.forEach(function(t){if(occurs(t,s)){var ik=t.id+"|"+s,m=state.moves[ik];if(m!==undefined&&m!==s)r.push({t:t,ik:ik,to:m})}});
+  return r;
+}
+function renderCal(){
+  $("monthLabel").textContent=view.getFullYear()+" 年 "+(view.getMonth()+1)+" 月";
+  var first=new Date(view.getFullYear(),view.getMonth(),1),start=new Date(first);
+  start.setDate(1-first.getDay());
+  var h="";
+  for(var i=0;i<42;i++){
+    var d=new Date(start);d.setDate(start.getDate()+i);var s=fmt(d);
+    var ts=inst(s);
+    var dots=ts.slice(0,4).map(function(x){return '<span class="dot'+(state.done[x.ik]?" done":"")+'"></span>'}).join("");
+    h+='<button class="day'+(d.getMonth()!==view.getMonth()?" other":"")+(s===fmt(today)?" today":"")+(s===sel?" sel":"")+'" data-d="'+s+'" aria-label="'+s+'，'+ts.length+' 項任務"><span>'+d.getDate()+'</span><span class="dots">'+dots+'</span></button>';
+  }
+  $("cal").innerHTML=h;
+}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function rvRange(){
+  var p=$("rvPre").value,t=new Date(today),f=fmt(t),to=f,from,d=new Date(t);
+  if(p==="today")from=f;
+  else if(p==="7"){d.setDate(d.getDate()-6);from=fmt(d)}
+  else if(p==="week"){d.setDate(d.getDate()-d.getDay());from=fmt(d)}
+  else if(p==="month")from=fmt(new Date(t.getFullYear(),t.getMonth(),1));
+  else if(p==="last"){from=fmt(new Date(t.getFullYear(),t.getMonth()-1,1));to=fmt(new Date(t.getFullYear(),t.getMonth(),0))}
+  else if(p==="all"){from="0000-00-00";to="9999-99-99"}
+  else{from=$("rvFrom").value||"0000-00-00";to=$("rvTo").value||"9999-99-99"}
+  return [from,to];
+}
+function renderRv(){
+  var s2=$("rvSel"),cur=s2.value||"all";
+  s2.innerHTML='<option value="all">全部任務</option>'+state.tasks.map(function(t){return '<option value="'+t.id+'">'+esc(t.title)+(t.ended?'（已刪除）':'')+'</option>'}).join("");
+  s2.value=cur;if(s2.value!==cur)s2.value="all";
+  var rg=rvRange(),cu=$("rvPre").value==="custom";
+  if(!cu){$("rvFrom").value=rg[0]==="0000-00-00"?"":rg[0];$("rvTo").value=rg[1]==="9999-99-99"?"":rg[1]}
+  $("rvFrom").disabled=!cu;$("rvTo").disabled=!cu;
+  var days={},doneN=0,noteN=0,keys=Object.keys(state.prog);
+  Object.keys(state.done).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k)});
+  keys.forEach(function(ik){
+    var i=ik.lastIndexOf("|"),id=ik.slice(0,i),org=ik.slice(i+1),t=state.tasks.filter(function(x){return x.id===id})[0];
+    if(!t||(s2.value!=="all"&&s2.value!==id))return;
+    var ns=(state.prog[ik]&&state.prog[ik].notes)||[],dd=null;
+    function ent(day){var g=days[day]||(days[day]={});return g[ik]||(g[ik]={t:t,ik:ik,notes:[],fin:false})}
+    ns.forEach(function(n){if(n.sys&&n.x==="標記完成"&&n.t)dd=fmt(new Date(n.t))});
+    if(state.done[ik]&&!dd)dd=org;
+    ns.forEach(function(n){var day=n.t?fmt(new Date(n.t)):org;if(day<rg[0]||day>rg[1])return;ent(day).notes.push(n);if(!n.sys)noteN++});
+    if(state.done[ik]&&dd>=rg[0]&&dd<=rg[1]){ent(dd).fin=true;doneN++}
+  });
+  var ds=Object.keys(days).sort().reverse();
+  $("rvSum").textContent=ds.length?"此時段共 "+ds.length+" 天有紀錄，完成 "+doneN+" 項任務，新增 "+noteN+" 條進度紀錄。":"";
+  $("rvList").innerHTML=ds.length?ds.map(function(day){
+    var es=Object.keys(days[day]).map(function(k){return days[day][k]}),fc=es.filter(function(e){return e.fin}).length,d=parse(day);
+    return '<li><h4 class="dh">'+(d.getMonth()+1)+'/'+d.getDate()+'（週'+WD[d.getDay()]+'） <span class="tag" style="display:inline">完成 '+fc+' 項</span></h4><ul class="rv">'+es.map(function(e){
+      var st=e.fin?'✓ 當天完成':(state.done[e.ik]?'已完成':'進行中 '+((state.prog[e.ik]||{}).p||0)+'%');
+      return '<li class="rvi"><span class="ttl">'+esc(e.t.title)+'</span> <span class="tag" style="display:inline">'+st+(e.t.ended?'｜已刪除的任務':'')+'</span>'+(e.notes.length?'<ul class="notes">'+e.notes.map(function(n){return '<li'+(n.sys?' class="sys"':'')+'><time>'+(n.t?fmtT(n.t):'—')+'</time><span class="tx">'+esc(n.x)+'</span><button class="link del" data-dn="'+e.ik+'" data-nid="'+n.id+'" aria-label="刪除這條歷程">×</button></li>'}).join("")+'</ul>':'')+'</li>';
+    }).join("")+'</ul></li>';
+  }).join(""):'<li class="empty">這個時段沒有紀錄。</li>';
+}
+function renderOd(){
+  var L=overdue(),tdy=parse(fmt(today));
+  $("odBox").classList.toggle("hide",!L.length);
+  $("odCnt").textContent="（"+L.length+"）";
+  $("odList").innerHTML=L.map(function(x){
+    var n=Math.round((tdy-parse(x.date))/864e5),dl=x.t.type==="deadline";
+    return '<li class="task"><input type="checkbox" data-od="'+x.ik+'" aria-label="完成"><div class="t"><span class="ttl">'+esc(x.t.title)+'</span><span class="tag">'+(dl?'期限 ':'原定 ')+x.date+'｜已逾期 '+n+' 天'+(x.from?'｜由 '+x.from+' 順延':'')+'</span><div class="acts">'+(dl?'<button class="link" data-odedit="'+x.t.id+'">編輯期限</button>':'<button class="link" data-odtoday="'+x.ik+'">移到今天</button>')+'<button class="link" data-odgo="'+x.date+'">查看那天</button><button class="link del" data-oddis="'+x.ik+'">略過</button></div></div></li>';
+  }).join("");
+}
+function urg(t,dn){if(dn||t.type!=="deadline"||!t.warn)return "";var n=Math.round((parse(t.due)-parse(fmt(today)))/864e5);return n<0?" late":n<=(t.warnDays||3)?" soon":""}
+function addMonths(s,n){var d=parse(s),m=d.getMonth()+n,y=d.getFullYear()+Math.floor(m/12);m=((m%12)+12)%12;return fmt(new Date(y,m,Math.min(d.getDate(),dim(y,m))))}
+function nextDue(t){return t.last?addMonths(t.last,t.months):fmt(today)}
+function renderLoose(){
+  var L=state.tasks.filter(function(t){return t.type==="loose"&&!t.ended}),tdy=fmt(today),dueN=0;
+  $("lsBox").classList.toggle("hide",!L.length);
+  $("lsList").innerHTML=L.map(function(t){
+    var nd=nextDue(t),due=nd<=tdy,n=Math.round((parse(nd)-parse(tdy))/864e5);if(due)dueN++;
+    if(due)return '<li class="task lsdue"><input type="checkbox" data-ls="'+t.id+'" aria-label="標記已執行"><div class="t"><span class="ttl">'+esc(t.title)+'</span><span class="tag soon">⚠ 該執行了｜'+(t.last?'上次執行 '+t.last:'尚未執行過')+'｜每 '+t.months+' 個月</span></div><button class="link" data-lsedit="'+t.id+'">編輯</button></li>';
+    return '<li class="task"><div class="t"><span class="ttl">'+esc(t.title)+'</span><span class="tag">下次提醒約 '+nd+'（還有 '+n+' 天）｜上次 '+t.last+'</span></div><button class="link" data-lsdone="'+t.id+'">提前標記已執行</button><button class="link" data-lsedit="'+t.id+'">編輯</button></li>';
+  }).join("");
+  $("lsCnt").textContent="（"+L.length+(dueN?"，"+dueN+" 項該執行":"")+"）";
+}
+function qInfo(){
+  var t=new Date(today),a=fmt(new Date(t.getFullYear(),Math.floor(t.getMonth()/3)*3-3,1)),b=new Date(t);b.setDate(b.getDate()-120);b=fmt(b);
+  var cut=a>b?a:b,items=[],min="9999-99-99",max="";
+  Object.keys(state.prog).concat(Object.keys(state.done).filter(function(k){return !state.prog[k]})).forEach(function(ik){
+    var i=ik.lastIndexOf("|"),org=ik.slice(i+1),tk=state.tasks.filter(function(x){return x.id===ik.slice(0,i)})[0],ns=(state.prog[ik]&&state.prog[ik].notes)||[],last=null,rd;
+    if(!tk)return;
+    ns.forEach(function(n){if(n.t){var d=fmt(new Date(n.t));if(!last||d>last)last=d}});
+    rd=last||org;
+    if(tk.type==="deadline"){if(!state.done[ik])return;rd=doneDay(ik)}
+    if(!(state.done[ik]||state.dis[ik]||ns.length)||rd>=cut)return;
+    items.push({ik:ik,t:tk,org:org,rd:rd,ns:ns});if(rd<min)min=rd;if(rd>max)max=rd;
+  });
+  items.sort(function(x,y){return x.rd<y.rd?-1:x.rd>y.rd?1:0});
+  return {cut:cut,items:items,min:min,max:max};
+}
+function qCsv(info){
+  var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'},rows=[["日期","時間","任務","原定日期","狀態","內容"]];
+  info.items.forEach(function(x){
+    var st=state.done[x.ik]?"已完成":state.dis[x.ik]?"已略過":"進行中";
+    if(!x.ns.length)rows.push([x.rd,"",x.t.title,x.org,st,""]);
+    x.ns.forEach(function(n){var d=n.t?new Date(n.t):null;rows.push([d?fmt(d):x.org,d?pad(d.getHours())+":"+pad(d.getMinutes()):"",x.t.title,x.org,st,(n.sys?"[系統] ":"")+n.x])});
+  });
+  return "\ufeff"+rows.map(function(r){return r.map(q).join(",")}).join("\r\n");
+}
+var qInf=null,qExported=false;
+function qShow(){if(!$("qDlg").open){if($("qDlg").showModal)$("qDlg").showModal();else $("qDlg").setAttribute("open","")}}
+function qClose(){if($("qDlg").close)$("qDlg").close();else $("qDlg").removeAttribute("open")}
+function qBtns(a){$("qBtns").innerHTML=a.map(function(b){return '<button data-q="'+b[0]+'"'+(b[2]?' class="primary"':'')+'>'+b[1]+'</button>'}).join("")}
+function qStage(s){
+  $("qNote").textContent=s===1?"已匯出。要再存一次，還是刪除這段紀錄？":s===2?"確定要刪除這 "+qInf.items.length+" 項紀錄嗎？刪除後無法復原。":"";
+  if(s===0)qBtns([["keep","先保留"],["exp","匯出檔案",1]]);
+  else if(s===1)qBtns([["exp","再存一次"],["askdel","刪除這段紀錄"],["keep","先保留",1]]);
+  else qBtns([["back","取消"],["del","確定刪除",1]]);
+}
+function qOpen(auto){
+  qInf=qInfo();qExported=false;
+  var t=new Date(today),d2=new Date(t.getFullYear(),Math.floor(t.getMonth()/3)*3-6,1);
+  if(!qInf.items.length){$("qMsg").textContent="目前沒有超過 120 天或屬於上上季度以前的紀錄，不需要整理。";$("qNote").textContent="";qBtns([["keep","知道了",1]]);qShow();return}
+  $("qMsg").textContent=(auto?"進入新的季度了。":"")+"上上季度（"+d2.getFullYear()+" 年第 "+(Math.floor(d2.getMonth()/3)+1)+" 季）及超過 120 天的紀錄，共 "+qInf.items.length+" 項（"+qInf.min+" ～ "+qInf.max+"）。先匯出成檔案，再決定要不要刪除。";
+  qStage(0);qShow();
+}
+function qFail(){$("qNote").textContent="目前環境無法儲存檔案，為避免資料遺失，不會刪除紀錄。";qBtns([["keep","知道了",1]])}
+function qExport(){
+  if(typeof claude==="undefined"||!claude.use){qFail();return}
+  claude.use("downloads").then(function(dl){
+    if(!dl){qFail();return}
+    return dl.save({filename:"routine-records_"+qInf.min+"_"+qInf.max+".csv",data:qCsv(qInf)}).then(function(){qExported=true;qStage(1)},function(err){$("qNote").textContent=err&&err.code==="declined"?"你取消了儲存，紀錄沒有被刪除。":"儲存失敗，紀錄沒有被刪除。"});
+  }).catch(function(){qFail()});
+}
+function qDelete(){
+  if(!qExported)return;
+  qInf.items.forEach(function(x){delete state.prog[x.ik];delete state.done[x.ik];delete state.dis[x.ik];delete state.moves[x.ik]});
+  if(!state.meta.floor||qInf.cut>state.meta.floor)state.meta.floor=qInf.cut;
+  save();qClose();render();
+}
+function stgHtml(t,k,pr,p){
+  var st=pr.stg||{},n=Object.keys(st).length,cur=-1;
+  t.stages.forEach(function(_,i){if(cur<0&&!st[i])cur=i});
+  return '<div class="stgbox"><span class="tag">階段 '+n+'/'+t.stages.length+(cur>=0?'｜目前：'+esc(t.stages[cur]):'｜全部完成')+'</span><ul class="stg">'+t.stages.map(function(s,i){return '<li><label><input type="checkbox" data-sg="'+k+'" data-si="'+i+'"'+(st[i]?' checked':'')+'> '+esc(s)+'</label></li>'}).join('')+'</ul><div class="prog"><progress max="100" value="'+p+'"></progress><output>'+p+'%</output></div></div>';
+}
+var autoT="";
+function kn(t){var k=t.kind&&state.kinds.filter(function(x){return x.id===t.kind})[0];return k?"【"+esc(k.name)+"】":""}
+function renderLater(){
+  var A=state.later.filter(function(x){return !x.done}),D=state.later.filter(function(x){return x.done});
+  $("lwCnt").textContent="（"+A.length+"）";
+  $("lwList").innerHTML=A.length?A.map(function(x){return '<li class="task"><input type="checkbox" data-lw="'+x.id+'" aria-label="完成"><span class="t"><span class="ttl">'+esc(x.text)+'</span><span class="tag">加入於 '+fmtT(x.created)+'</span></span><button class="link del" data-lwdel="'+x.id+'" aria-label="刪除">×</button></li>'}).join(""):'<li class="empty">目前沒有備忘的任務。</li>';
+  $("lwDoneHead").classList.toggle("hide",!D.length);$("lwDoneCnt").textContent="（"+D.length+"）";
+  $("lwDone").innerHTML=D.map(function(x){return '<li class="task done"><input type="checkbox" data-lw="'+x.id+'" checked aria-label="取消完成"><span class="t"><span class="ttl">'+esc(x.text)+'</span><span class="tag">完成於 '+fmtT(x.doneAt)+'</span></span><button class="link del" data-lwdel="'+x.id+'" aria-label="刪除">×</button></li>'}).join("");
+}
+function fillKindSel(){$("fKind").innerHTML='<option value="">不使用（自訂）</option>'+state.kinds.map(function(k){return '<option value="'+k.id+'">'+esc(k.name)+'</option>'}).join("")}
+function fmtT(ms){var d=new Date(ms);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
+function item(x,dn){
+  var t=x.t,k=x.ik,pr=state.prog[k]||{p:0},p=dn?100:pr.p,org=k.slice(k.lastIndexOf("|")+1);
+  var notes=(pr.notes||[]).map(function(n){return '<li'+(n.sys?' class="sys"':'')+'><time>'+(n.t?fmtT(n.t):'—')+'</time><span class="tx">'+esc(n.x)+'</span><button class="link del" data-dn="'+k+'" data-nid="'+n.id+'" aria-label="刪除這條紀錄">×</button></li>'}).join("");
+  return '<li class="task'+(dn?" done":"")+'"><input type="checkbox" data-k="'+k+'"'+(dn?" checked":"")+' aria-label="完成"><div class="t"><span class="ttl">'+esc(t.title)+'</span><span class="tag'+urg(t,dn)+'">'+(urg(t,dn)?'⚠ ':'')+kn(t)+desc(t)+(org!==sel&&t.type!=="deadline"?'｜原定 '+org+' 順延而來':'')+'</span>'+
+  (t.stages&&t.stages.length?stgHtml(t,k,pr,p):'<div class="prog"><input type="range" min="0" max="100" step="5" value="'+p+'" data-p="'+k+'"'+(dn?" disabled":"")+' aria-label="進度"><output>'+p+'%</output></div>')+
+  (notes?'<ul class="notes">'+notes+'</ul>':'')+
+  '<div class="addnote"><input type="text" class="nt" data-nin="'+k+'" placeholder="新增一條進度紀錄，按 Enter" maxlength="80"><button data-add="'+k+'">新增</button></div>'+
+  (dn||t.type==="deadline"?'':'<div class="acts"><button class="link" data-mv="'+k+'">順延…</button></div>')+'</div></li>';
+}
+function renderDay(){
+  var d=parse(sel);
+  $("dayTitle").textContent=(d.getMonth()+1)+" 月 "+d.getDate()+" 日（週"+WD[d.getDay()]+"）"+(sel===fmt(today)?" · 今天":"");
+  var ts=inst(sel);
+  var dn2=function(x){return state.done[x.ik]&&(x.t.type!=="deadline"||doneDay(x.ik)<=sel)},todo=ts.filter(function(x){return !dn2(x)}),fin=ts.filter(dn2),mv=movedOut(sel);
+  $("cntTodo").textContent="（"+todo.length+"）";$("cntMv").textContent="（"+mv.length+"）";$("mvHead").classList.toggle("hide",!mv.length);$("mvList").innerHTML=mv.map(function(x){return '<li class="task"><span class="t">'+esc(x.t.title)+'<span class="tag">已順延到 '+x.to+'</span></span><button class="link" data-goto="'+x.to+'">查看</button><button class="link" data-undo="'+x.ik+'">取消順延</button></li>'}).join("");$("cntDone").textContent="（"+fin.length+"）";
+  $("dayList").innerHTML=todo.length?todo.map(function(x){return item(x,false)}).join(""):'<li class="empty">'+(ts.length?"這天的任務都完成了。":"這天沒有任務。按「新增任務」建立。")+'</li>';
+  $("doneList").innerHTML=fin.length?fin.map(function(x){return item(x,true)}).join(""):'<li class="empty">還沒有完成的任務。</li>';
+  var act=state.tasks.filter(function(t){return !t.ended}),arc=state.tasks.filter(function(t){return t.ended});
+  $("arcList").innerHTML=arc.map(function(t){return '<li class="task"><span class="t">'+esc(t.title)+'<span class="tag">'+desc(t)+'｜已刪除</span></span><button class="link" data-restore="'+t.id+'">還原</button><button class="link del" data-purge="'+t.id+'">永久刪除</button></li>'}).join("");$("arcHead").classList.toggle("hide",!arc.length);
+  $("allList").innerHTML=act.length?act.map(function(t){
+    return '<li class="task"><span class="t">'+esc(t.title)+'<span class="tag">'+kn(t)+desc(t)+'</span></span><button class="link" data-edit="'+t.id+'">編輯</button><button class="link del" data-del="'+t.id+'">刪除</button></li>';
+  }).join(""):'<li class="empty">還沒有任何任務。</li>';
+}
+function render(){renderCal();renderDay();renderRv();renderOd();renderLoose();renderLater()}
+
+function showBoxes(){
+  var v=$("fType").value;
+  $("boxWeek").classList.toggle("hide",v!=="weekly");
+  $("boxMonth").classList.toggle("hide",v!=="monthly");
+  $("boxInt").classList.toggle("hide",v!=="interval");
+  $("boxDate").classList.toggle("hide",v==="weekly"||v==="monthly"||v==="loose");$("boxLoose").classList.toggle("hide",v!=="loose");
+  $("dateLbl").textContent=v==="interval"?"起始日期":v==="yearly"?"每年的這一天（選任一年）":v==="deadline"?"開始日期（從這天起每天顯示）":"日期";$("boxDue").classList.toggle("hide",v!=="deadline");
+}
+function openDlg(t){
+  editing=t?t.id:null;$("err").textContent="";
+  $("dlgTitle").textContent=t?"編輯任務":"新增任務";
+  $("fTitle").value=t?t.title:"";
+  $("fType").value=t?t.type:"once";
+  $("fDate").value=t?(t.date||t.start||sel):sel;$("fDue").value=t&&t.due?t.due:"";$("fWarn").checked=t&&t.type==="deadline"?!!t.warn:true;$("fWarnDays").value=t&&t.warnDays?t.warnDays:3;$("fMonths").value=t&&t.months?t.months:6;$("fLast").value=t&&t.last?t.last:"";$("fStages").value=t&&t.stages?t.stages.join("\n"):"";fillKindSel();$("fKind").value=t&&t.kind?t.kind:"";autoT="";
+  $("fMonthDay").value=t&&t.monthDay?t.monthDay:parse(sel).getDate();
+  $("fInt").value=t&&t.every?t.every:14;
+  var wk=t&&t.weekdays?t.weekdays:[parse(sel).getDay()];
+  Array.prototype.forEach.call($("fWeek").querySelectorAll("input"),function(c){c.checked=wk.indexOf(+c.value)>-1});
+  showBoxes();
+  if($("dlg").showModal)$("dlg").showModal();else $("dlg").setAttribute("open","");
+  $("fTitle").focus();
+}
+function closeDlg(){if($("dlg").close)$("dlg").close();else $("dlg").removeAttribute("open")}
+function submit(){
+  var title=$("fTitle").value.trim(),type=$("fType").value,t={id:editing||("t"+Date.now()),title:title,type:type,created:fmt(today)};
+  if(!title){$("err").textContent="請輸入任務名稱。";return}
+  var date=$("fDate").value;
+  if(type==="once"){if(!date){$("err").textContent="請選擇日期。";return}t.date=date}
+  else if(type==="weekly"){
+    t.weekdays=Array.prototype.filter.call($("fWeek").querySelectorAll("input"),function(c){return c.checked}).map(function(c){return +c.value});
+    if(!t.weekdays.length){$("err").textContent="至少選一個星期。";return}
+    t.start=fmt(today);
+  }else if(type==="monthly"){
+    var md=parseInt($("fMonthDay").value,10);
+    if(!(md>=1&&md<=31)){$("err").textContent="請輸入 1～31 的日期。";return}
+    t.monthDay=md;t.start=fmt(today);
+  }else if(type==="interval"){
+    var n=parseInt($("fInt").value,10);
+    if(!(n>=1)||!date){$("err").textContent="請填寫起始日期與間隔天數。";return}
+    t.every=n;t.start=date;
+  }else if(type==="loose"){var mo=parseInt($("fMonths").value,10);if(!(mo>=1&&mo<=60)){$("err").textContent="請輸入 1～60 的月數。";return}t.months=mo;t.last=$("fLast").value||null;t.start=fmt(today)}else if(type==="deadline"){var due=$("fDue").value;if(!date||!due){$("err").textContent="請填寫開始日期與期限日期。";return}if(due<date){$("err").textContent="期限不能早於開始日期。";return}t.start=date;t.due=due;t.warn=$("fWarn").checked;t.warnDays=Math.max(1,parseInt($("fWarnDays").value,10)||3)}else{if(!date){$("err").textContent="請選擇日期。";return}t.start=date}
+  var sg=$("fStages").value.split("\n").map(function(s){return s.trim().slice(0,40)}).filter(Boolean).slice(0,10);if(sg.length)t.stages=sg;var kv=$("fKind").value;if(kv)t.kind=kv;
+  if(editing){state.tasks=state.tasks.map(function(x){return x.id===editing?(t.created=x.created,t):x})}else state.tasks.push(t);
+  save();closeDlg();render();
+}
+
+var IPO_API="https://www.twse.com.tw/announcement/publicForm?response=json",IPO_SNAP_AT="2026-11-14",ipoBusy=false;
+var IPO_SNAP=[
+{c:"7869",n:"宏于電機",m:"初上櫃",s:"2026-11-16",e:"2026-11-18",d:"2026-11-20",g:"2026-11-26"},
+{c:"7889",n:"騰勢",m:"初上櫃",s:"2026-11-19",e:"2026-11-23",d:"2026-11-25",g:"2026-12-01"}
+];
+function ipoTxt(v){return String(v==null?"":v).replace(/<[^>]*>/g,"").trim()}
+function ipoIso(v){
+  var s=ipoTxt(v),m;if(!s)return null;
+  if((m=s.match(/^(\d{4})(\d{2})(\d{2})$/)))return m[1]+"-"+m[2]+"-"+m[3];
+  if((m=s.match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/))){var y=+m[1];if(y<1911)y+=1911;return y+"-"+pad(+m[2])+"-"+pad(+m[3])}
+  return null;
+}
+function ipoParse(j){
+  var T=j&&Array.isArray(j.tables)&&j.tables[0]?j.tables[0]:j;
+  if(j&&j.stat&&j.stat!=="OK")throw new Error("證交所回應："+j.stat);
+  var f=T&&T.fields,d=T&&T.data;
+  if(!Array.isArray(f)||!Array.isArray(d))throw new Error("證交所回傳格式與預期不符");
+  function ix(re){for(var i=0;i<f.length;i++)if(re.test(String(f[i])))return i;return -1}
+  var iN=ix(/證券名稱/),iC=ix(/證券代號/),iE=ix(/申購結束日/),iS=ix(/申購開始日/),iD=ix(/抽籤日/),iG=ix(/撥券/),iM=ix(/發行市場/),iX=ix(/取消/);
+  if(iN<0||iC<0||iE<0)throw new Error("證交所回傳欄位與預期不符");
+  var out=[];
+  d.forEach(function(r){
+    var c=ipoTxt(r[iC]),e=ipoIso(r[iE]);
+    if(!/^\d{4}$/.test(c)||!e)return;
+    var x=iX>=0?ipoTxt(r[iX]):"";
+    out.push({c:c,n:ipoTxt(r[iN]),m:iM>=0?ipoTxt(r[iM]):"",s:iS>=0?ipoIso(r[iS]):null,e:e,d:iD>=0?ipoIso(r[iD]):null,g:iG>=0?ipoIso(r[iG]):null,cancel:!!x&&x!=="-"&&x!=="—"});
+  });
+  if(!out.length)throw new Error("沒有解析到任何股票資料");
+  return out;
+}
+function ipoApply(list,label,seedOnly,liveMax){
+  var tdy=fmt(today),rp={add:[],chg:[],del:[]},codes={};
+  function find(id){return state.tasks.filter(function(t){return t.id===id})[0]}
+  list.forEach(function(x){
+    codes[x.c]=1;
+    var id="ipo_"+x.c,t=find(id);
+    if(x.cancel){
+      if(t&&!t.ended&&t.date>=tdy&&!state.done[id+"|"+t.date]){state.tasks=state.tasks.filter(function(y){return y!==t});rp.del.push(x.n+"（"+x.c+"）已取消申購，已從行事曆移除。")}
+      return;
+    }
+    if(x.e<tdy)return;
+    var info={c:x.c,n:x.n,m:x.m,d:x.d,g:x.g,src:label,snap:seedOnly?1:0},title="申購截止｜"+x.n+"（"+x.c+"）";
+    if(!t){state.tasks.push({id:id,title:title,type:"once",date:x.e,created:tdy,ipo:info});rp.add.push(x.n);return}
+    if(seedOnly||t.ended)return;
+    if(t.date!==x.e)rp.chg.push(x.n+"（"+x.c+"）申購截止日由 "+t.date+" 改為 "+x.e+"。");
+    t.date=x.e;t.title=title;t.ipo=info;
+  });
+  if(!seedOnly&&liveMax){
+    state.tasks=state.tasks.filter(function(t){
+      if(t.ipo&&t.ipo.snap&&!t.ended&&!codes[t.ipo.c]&&t.date>=tdy&&t.date<=liveMax){rp.del.push(t.ipo.n+"（"+t.ipo.c+"）不在證交所最新公告中，已從行事曆移除。");return false}
+      return true;
+    });
+  }
+  return rp;
+}
+function ipoSweep(){var tdy=fmt(today);state.tasks.forEach(function(t){if(t.ipo&&!t.ended&&t.date<tdy){var ik=t.id+"|"+t.date;if(!state.done[ik]&&!state.dis[ik])state.dis[ik]=1}})}
+function ipoStamp(){var t=new Date();return (t.getMonth()+1)+"/"+t.getDate()+" "+pad(t.getHours())+":"+pad(t.getMinutes())}
+function ipoShow(title,msg,sub){$("ipoT").textContent=title;$("ipoMsg").textContent=msg;$("ipoSub").textContent=sub||"";var d=$("ipoDlg");if(d.open)return;if(d.showModal)d.showModal();else d.setAttribute("open","")}
+function ipoClose(){var d=$("ipoDlg");if(d.close)d.close();else d.removeAttribute("open")}
+function ipoRun(){
+  if(ipoBusy)return;ipoBusy=true;
+  $("ipoNote").textContent="申購資料：更新中…";
+  var ctl=typeof AbortController==="function"?new AbortController():null,tm=ctl?setTimeout(function(){ctl.abort()},12000):null;
+  Promise.resolve().then(function(){
+    if(typeof fetch!=="function")throw new Error("這個瀏覽器不支援連網更新");
+    return fetch(IPO_API,{cache:"no-store",signal:ctl?ctl.signal:undefined});
+  }).then(function(r){
+    if(!r.ok)throw new Error("證交所回應 HTTP "+r.status);
+    return r.json();
+  }).then(function(j){
+    var list=ipoParse(j),mx="";list.forEach(function(x){if(x.e>mx)mx=x.e});
+    var rp=ipoApply(list,"證交所公開申購公告",false,mx);
+    state.meta.ipoAt=ipoStamp();ipoSweep();save();render();
+    $("ipoNote").textContent="申購資料：證交所公開申購公告，"+state.meta.ipoAt+" 自動更新成功。";
+    var ch=rp.chg.concat(rp.del);
+    if(ch.length)ipoShow("申購資料有變動",ch.join("\n"),"請以證交所公告及券商為準。");
+  }).catch(function(e){
+    var m=e&&e.message?e.message:"";
+    var why=e&&e.name==="AbortError"?"連線逾時":(m&&!/Failed to fetch|NetworkError|Load failed|fetch/i.test(m)?m:"瀏覽器無法連到證交所，可能是網路中斷或被跨網域限制擋下");
+    ipoApply(IPO_SNAP,"證交所公開申購公告（內建快照 "+IPO_SNAP_AT+"）",true);
+    ipoSweep();save();render();
+    var last=state.meta.ipoAt?"上次成功更新："+state.meta.ipoAt:"尚未成功更新過";
+    $("ipoNote").textContent="申購資料：自動更新失敗，"+why+"；沿用先前資料。"+last+"。";
+    ipoShow("申購資料更新失敗","無法取得最新申購資料："+why+"。","行事曆沿用先前已有的資料（內建快照是證交所 "+IPO_SNAP_AT+" 的公告），日期可能已變動，申購前請再到證交所公開申購公告或券商確認。");
+  }).then(function(){if(tm)clearTimeout(tm);ipoBusy=false});
+}
+(function init(){
+  $("wdRow").innerHTML=WD.map(function(w){return '<div class="wd">'+w+'</div>'}).join("");
+  $("fWeek").innerHTML=WD.map(function(w,i){return '<label><input type="checkbox" value="'+i+'">週'+w+'</label>'}).join("");
+  load();note();ipoSweep();render();
+  $("ipoBtn").onclick=ipoRun;$("ipoOk").onclick=ipoClose;ipoRun();
+  var cq=today.getFullYear()+"Q"+(Math.floor(today.getMonth()/3)+1);
+  if(state.meta.lastQ!==cq){state.meta.lastQ=cq;save();if(qInfo().items.length)qOpen(true)}
+  $("addBtn").onclick=function(){openDlg()};
+  $("cancel").onclick=closeDlg;$("save").onclick=submit;$("fType").onchange=showBoxes;
+  $("prev").onclick=function(){view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()};
+  $("next").onclick=function(){view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()};
+  $("todayBtn").onclick=function(){view=new Date(today.getFullYear(),today.getMonth(),1);sel=fmt(today);render()};
+  $("cal").onclick=function(e){var b=e.target.closest(".day");if(b){sel=b.dataset.d;render()}};
+  function taskOf(ik){var id=ik.slice(0,ik.lastIndexOf("|"));return state.tasks.filter(function(x){return x.id===id})[0]}
+  function fillStg(k,on){
+    var t=taskOf(k);if(!t||!t.stages||!t.stages.length)return;
+    var pr=ensure(k),st=pr.stg||(pr.stg={});
+    if(on){t.stages.forEach(function(_,i){st[i]=1});pr.p=100}
+    else{delete st[t.stages.length-1];pr.p=Math.round(Object.keys(st).length/t.stages.length*100)}
+  }
+  function stgChange(k,i,on){
+    var t=taskOf(k);if(!t||!t.stages)return;
+    var pr=ensure(k),st=pr.stg||(pr.stg={}),N=t.stages.length;
+    if(on)st[i]=1;else delete st[i];
+    var n=Object.keys(st).length;pr.p=Math.round(n/N*100);
+    log(k,(on?"完成階段：":"取消階段：")+t.stages[i],0);
+    if(n===N&&!state.done[k]){pr.prev=Math.round((N-1)/N*100);state.done[k]=1;log(k,"標記完成",1)}
+    else if(n<N&&state.done[k]){delete state.done[k];log(k,"取消完成，回到進行中",1)}
+    save();render();
+  }
+  function ensure(k){var o=state.prog[k]||(state.prog[k]={p:0,notes:[]});if(!o.notes)o.notes=[];return o}
+  function log(k,x,sys){ensure(k).notes.push({id:"n"+Date.now()+Math.random().toString(36).slice(2,5),t:Date.now(),x:x,sys:!!sys})}
+  function listChange(e){
+    var g=e.target.dataset;
+    if(g.k){var pr=ensure(g.k);
+      if(e.target.checked){state.done[g.k]=1;pr.prev=pr.p;pr.p=100;log(g.k,"標記完成",1);fillStg(g.k,1)}
+      else{delete state.done[g.k];pr.p=pr.prev||0;if(pr.p===100)pr.p=0;log(g.k,"取消完成，回到進行中",1);fillStg(g.k,0)}
+      save();render();
+    }else if(g.sg){stgChange(g.sg,+g.si,e.target.checked)}else if(g.p){var q=ensure(g.p);q.p=+e.target.value;log(g.p,"進度更新為 "+q.p+"%",1);save();render()}
+    
+  }
+  function listInput(e){if(e.target.dataset.p){e.target.parentNode.querySelector("output").textContent=e.target.value+"%"}}
+  $("dayList").onchange=listChange;$("doneList").onchange=listChange;
+  $("dayList").oninput=listInput;
+  function shift(n){var d=parse(sel);d.setDate(d.getDate()+n);sel=fmt(d);view=new Date(d.getFullYear(),d.getMonth(),1);render()}
+  $("dPrev").onclick=function(){shift(-1)};$("dNext").onclick=function(){shift(1)};
+  $("rvSel").onchange=renderRv;$("rvPre").onchange=renderRv;$("rvFrom").onchange=renderRv;$("rvTo").onchange=renderRv;
+  var okFor=null,cfCb=null;
+  function cfClose(){if($("cfDlg").close)$("cfDlg").close();else $("cfDlg").removeAttribute("open")}
+  function confirmed(id,msg){
+    if(okFor===id){okFor=null;return true}
+    $("cfMsg").textContent=msg;
+    cfCb=function(){okFor=id;var b=document.querySelector('[data-del="'+id+'"],[data-purge="'+id+'"]');if(b)b.click()};
+    if($("cfDlg").showModal)$("cfDlg").showModal();else $("cfDlg").setAttribute("open","");
+    return false;
+  }
+  $("cfNo").onclick=function(){cfCb=null;cfClose()};
+  $("qBtn").onclick=function(){qOpen(false)};
+  function lwAdd(){var v=$("lwIn").value.trim();if(!v)return;state.later.unshift({id:"w"+Date.now()+Math.random().toString(36).slice(2,5),text:v,done:false,created:Date.now()});$("lwIn").value="";save();render();$("lwIn").focus()}
+  $("lwAdd").onclick=lwAdd;
+  $("lwIn").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();lwAdd()}};
+  function lwChange(e){var id=e.target.dataset.lw;if(!id)return;state.later.forEach(function(x){if(x.id===id){x.done=e.target.checked;x.doneAt=x.done?Date.now():null}});save();render()}
+  function lwClick(e){var id=e.target.dataset.lwdel;if(!id)return;state.later=state.later.filter(function(x){return x.id!==id});save();render()}
+  $("lwList").onchange=lwChange;$("lwDone").onchange=lwChange;$("lwList").onclick=lwClick;$("lwDone").onclick=lwClick;
+  $("lwClear").onclick=function(){state.later=state.later.filter(function(x){return !x.done});save();render()};
+  var kEdit=null;
+  function kReset(){kEdit=null;$("kName").value="";$("kType").value="";$("kStages").value="";$("kErr").textContent="";$("kSave").textContent="儲存到資料庫"}
+  function renderK(){
+    $("kList").innerHTML=state.kinds.length?state.kinds.map(function(k){return '<li class="task"><div class="t"><span class="ttl">'+esc(k.name)+'</span><span class="tag">'+(k.stages.length?esc(k.stages.join(" → ")):"無階段")+'</span></div><button class="link" data-kedit="'+k.id+'">編輯</button><button class="link del" data-kdel="'+k.id+'">刪除</button></li>'}).join(""):'<li class="empty">資料庫還沒有任何常規任務。</li>';
+  }
+  $("kBtn").onclick=function(){kReset();renderK();if($("kDlg").showModal)$("kDlg").showModal();else $("kDlg").setAttribute("open","")};
+  $("kClose").onclick=function(){if($("kDlg").close)$("kDlg").close();else $("kDlg").removeAttribute("open")};
+  $("kClear").onclick=kReset;
+  $("kSave").onclick=function(){
+    var n=$("kName").value.trim(),sg=$("kStages").value.split("\n").map(function(s){return s.trim().slice(0,40)}).filter(Boolean).slice(0,10);
+    if(!n){$("kErr").textContent="請輸入常規任務名稱。";return}
+    var k={id:kEdit||("k"+Date.now()),name:n,type:$("kType").value,stages:sg};
+    if(kEdit)state.kinds=state.kinds.map(function(x){return x.id===kEdit?k:x});else state.kinds.push(k);
+    save();kReset();renderK();
+  };
+  $("kList").onclick=function(e){
+    var g=e.target.dataset,k;
+    if(g.kedit){k=state.kinds.filter(function(x){return x.id===g.kedit})[0];if(k){kEdit=k.id;$("kName").value=k.name;$("kType").value=k.type||"";$("kStages").value=k.stages.join("\n");$("kSave").textContent="更新這筆"}}
+    else if(g.kdel){state.kinds=state.kinds.filter(function(x){return x.id!==g.kdel});if(kEdit===g.kdel)kReset();save();renderK()}
+  };
+  $("fKind").onchange=function(e){
+    var tt=$("fTitle");
+    if(tt.value===""||tt.value===autoT){var kk=state.kinds.filter(function(x){return x.id===e.target.value})[0];autoT=kk?kk.name:"";tt.value=autoT}
+    var k=state.kinds.filter(function(x){return x.id===e.target.value})[0];
+    if(!k)return;
+    $("fStages").value=k.stages.join("\n");
+    if(k.type){$("fType").value=k.type;showBoxes()}
+  };
+  $("qBtns").onclick=function(e){var a=e.target.dataset.q;if(a==="exp")qExport();else if(a==="askdel")qStage(2);else if(a==="back")qStage(1);else if(a==="del")qDelete();else if(a==="keep")qClose()};
+  function doLoose(id){var t=state.tasks.filter(function(x){return x.id===id})[0];if(!t)return;var td=fmt(today),ik=id+"|"+td,pr=ensure(ik);state.done[ik]=1;pr.prev=pr.p;pr.p=100;log(ik,"標記完成",1);t.last=td;log(ik,"已執行；下次提醒約 "+nextDue(t),1);save();render()}
+  $("lsList").onchange=function(e){if(e.target.dataset.ls)doLoose(e.target.dataset.ls)};
+  $("lsList").onclick=function(e){var g=e.target.dataset;if(g.lsdone)doLoose(g.lsdone);else if(g.lsedit){var t=state.tasks.filter(function(x){return x.id===g.lsedit})[0];if(t)openDlg(t)}};
+  $("odList").onchange=function(e){var k=e.target.dataset.od;if(!k)return;var pr=ensure(k);if(e.target.checked){state.done[k]=1;pr.prev=pr.p;pr.p=100;log(k,"標記完成",1);fillStg(k,1)}save();render()};
+  $("odList").onclick=function(e){
+    var g=e.target.dataset;
+    if(g.odtoday){state.moves[g.odtoday]=fmt(today);log(g.odtoday,"從過期項目移到今天",1);save();render()}
+    else if(g.oddis){state.dis[g.oddis]=1;log(g.oddis,"略過這個過期項目",1);save();render()}
+    else if(g.odgo){sel=g.odgo;var d=parse(sel);view=new Date(d.getFullYear(),d.getMonth(),1);render()}
+    else if(g.odedit){var t=state.tasks.filter(function(x){return x.id===g.odedit})[0];if(t)openDlg(t)}
+  };
+  $("cfYes").onclick=function(){cfClose();var f=cfCb;cfCb=null;if(f)f()};
+  $("arcList").onclick=function(e){
+    var g=e.target.dataset;
+    if(g.restore){var r=state.tasks.filter(function(t){return t.id===g.restore})[0];if(r)delete r.ended;save();render()}
+    else if(g.purge&&confirmed(g.purge,"永久刪除會連同這個任務的所有完成與進度紀錄一併清除，無法復原。確定？")){
+      var id=g.purge;state.tasks=state.tasks.filter(function(t){return t.id!==id});
+      [state.done,state.prog,state.moves,state.dis].forEach(function(o){Object.keys(o).forEach(function(k){if(k.indexOf(id+"|")===0)delete o[k]})});
+      save();render();
+    }
+  };
+  function addNote(k){var inp=document.querySelector('[data-nin="'+k+'"]'),v=inp&&inp.value.trim();if(!v)return;log(k,v,0);save();render();var n=document.querySelector('[data-nin="'+k+'"]');if(n)n.focus()}
+  var mvK=null;
+  function openMv(k){mvK=k;var id=k.slice(0,k.lastIndexOf("|")),t=state.tasks.filter(function(x){return x.id===id})[0],d=parse(sel);d.setDate(d.getDate()+1);$("mvName").textContent=t?t.title:"";$("mvDate").value=fmt(d);$("mvWhy").value="";if($("mvDlg").showModal)$("mvDlg").showModal();else $("mvDlg").setAttribute("open","")}
+  function closeMv(){if($("mvDlg").close)$("mvDlg").close();else $("mvDlg").removeAttribute("open")}
+  function doMove(to){
+    if(!mvK||!to||to===sel)return;
+    var org=mvK.slice(mvK.lastIndexOf("|")+1),why=$("mvWhy").value.trim();
+    if(to===org)delete state.moves[mvK];else state.moves[mvK]=to;
+    log(mvK,"從 "+sel+" 順延到 "+to+(why?"，原因："+why:""),1);save();closeMv();render();
+  }
+  $("mvCancel").onclick=closeMv;
+  $("mvOk").onclick=function(){doMove($("mvDate").value)};
+  $("mvTom").onclick=function(){var d=parse(sel);d.setDate(d.getDate()+1);doMove(fmt(d))};
+  function listClick(e){
+    var g=e.target.dataset;
+    if(g.add)addNote(g.add);
+    else if(g.dn){var o=ensure(g.dn);o.notes=o.notes.filter(function(n){return n.id!==g.nid});save();render()}
+    else if(g.mv)openMv(g.mv);
+  }
+  function listKey(e){if(e.key==="Enter"&&e.target.dataset.nin){e.preventDefault();addNote(e.target.dataset.nin)}}
+  [$("dayList"),$("doneList"),$("rvList")].forEach(function(l){l.onclick=listClick;l.onkeydown=listKey});
+  $("mvList").onclick=function(e){
+    var g=e.target.dataset;
+    if(g.goto){sel=g.goto;var d=parse(sel);view=new Date(d.getFullYear(),d.getMonth(),1);render()}
+    else if(g.undo){delete state.moves[g.undo];log(g.undo,"取消順延，回到 "+g.undo.slice(g.undo.lastIndexOf("|")+1),1);save();render()}
+  };
+  $("allList").onclick=function(e){
+    var ed=e.target.dataset.edit,dl=e.target.dataset.del;
+    if(ed)openDlg(state.tasks.filter(function(t){return t.id===ed})[0]);
+    if(dl&&confirmed(dl,"刪除後，這個任務不會再出現在今天以後的日期，但已完成的內容與進度紀錄會保留，可在「回顧」查看。確定刪除？")){var tk=state.tasks.filter(function(t){return t.id===dl})[0],tm=new Date(today);tm.setDate(tm.getDate()+1);if(tk)tk.ended=fmt(tm);Object.keys(state.moves).forEach(function(k){if(k.indexOf(dl+"|")===0&&state.moves[k]>=fmt(tm)&&!state.done[k])delete state.moves[k]});
+      
+      
+      
+      
+      save();render();
+    }
+  };
+})();
+})();
+</script>
+</body>
+</html>

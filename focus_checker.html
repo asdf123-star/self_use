@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>專注鬧鐘 (證據導向版)</title>
+  <style>
+    :root {
+      --bg-color: #f4f4f0;
+      --card-bg: rgba(255, 255, 255, 0.88);
+      --text-main: #2b2b2b;
+      --text-muted: #666666;
+      --accent-color: #1a1a1a;
+      --highlight: #d9534f;
+      --warn: #e67e22;
+      --border-color: #e0e0d8;
+    }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
+    }
+    body {
+      background-color: var(--bg-color); color: var(--text-main);
+      min-height: 100vh; display: flex; justify-content: center; align-items: flex-start;
+      padding: 20px; position: relative; overflow-x: hidden;
+    }
+
+    /* 太極水墨動態背景 */
+    .taichi-bg {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 600px; height: 600px; border-radius: 50%;
+      background: linear-gradient(90deg, #000 50%, #fff 50%);
+      opacity: 0.04; z-index: -1; animation: rotate 60s linear infinite; pointer-events: none;
+    }
+    .taichi-bg::before, .taichi-bg::after {
+      content: ''; position: absolute; width: 300px; height: 300px; border-radius: 50%;
+      left: 50%; transform: translateX(-50%);
+    }
+    .taichi-bg::before { top: 0; background: #fff; background-image: radial-gradient(circle, #000 50px, transparent 51px); }
+    .taichi-bg::after { bottom: 0; background: #000; background-image: radial-gradient(circle, #fff 50px, transparent 51px); }
+    @keyframes rotate {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    .container {
+      width: 100%; max-width: 800px; background: var(--card-bg);
+      backdrop-filter: blur(10px); border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.08); padding: 28px; border: 1px solid var(--border-color);
+    }
+    header { text-align: center; margin-bottom: 20px; }
+    h1 { font-size: 1.7rem; letter-spacing: 2px; margin-bottom: 8px; }
+    .quote-box { font-size: 0.95rem; color: var(--text-muted); font-style: italic; min-height: 1.4em; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 2px solid var(--border-color); padding-bottom: 8px; }
+    .tab-btn {
+      flex: 1; padding: 10px 6px; border: none; background: none; font-size: 1rem; cursor: pointer;
+      border-radius: 8px; transition: all 0.2s; color: var(--text-muted); font-weight: 500;
+    }
+    .tab-btn.active { background: var(--accent-color); color: #fff; }
+    .tab-badge {
+      display: none; margin-left: 6px; font-size: 0.72rem; padding: 1px 6px; border-radius: 10px;
+      background: var(--warn); color: #fff; font-family: monospace; vertical-align: middle;
+    }
+    .tab-badge.on { display: inline-block; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .btn {
+      padding: 8px 16px; border: 1px solid var(--accent-color); border-radius: 6px; background: #fff;
+      cursor: pointer; transition: all 0.2s; font-size: 0.9rem;
+    }
+    .btn:hover { background: var(--accent-color); color: #fff; }
+    .btn-primary { background: var(--accent-color); color: #fff; font-weight: bold; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-warn { background: var(--warn); border-color: var(--warn); color: #fff; }
+    .btn-warn:hover { background: var(--warn); opacity: 0.9; }
+    .btn-lg { padding: 12px 26px; font-size: 1.05rem; border-radius: 8px; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 6px 14px; border: 1px solid var(--border-color); border-radius: 18px; background: #fff;
+      cursor: pointer; font-size: 0.9rem; transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--accent-color); }
+    .chip.selected { background: var(--accent-color); color: #fff; border-color: var(--accent-color); }
+    .chip.suggest::after { content: " ★"; color: var(--warn); }
+    .chip.selected.suggest::after { color: #ffd9a8; }
+
+    .card {
+      background: rgba(255,255,255,0.7); border: 1px solid var(--border-color); border-radius: 12px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .card h3 { font-size: 1rem; margin-bottom: 10px; }
+    .field { margin-bottom: 12px; }
+    .field > label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .field input[type=text], .field input[type=number], .field input[type=time], .field textarea, .field select {
+      width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.95rem;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 0 0 auto; }
+    .row > .grow { flex: 1 1 160px; min-width: 0; }
+    .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+    .error { font-size: 0.85rem; color: var(--highlight); margin: 6px 0; min-height: 1.1em; }
+    details.info { font-size: 0.82rem; color: var(--text-muted); margin: 6px 0 10px; }
+    details.info summary { cursor: pointer; }
+    details.info p { margin-top: 6px; line-height: 1.55; }
+
+    .timer-display-box {
+      text-align: center; background: rgba(0,0,0,0.02); border-radius: 12px; padding: 22px;
+      margin: 16px 0; border: 1px dashed var(--border-color);
+    }
+    .timer-mode-title { font-size: 1rem; color: var(--text-muted); margin-bottom: 6px; word-break: break-word; }
+    .timer-clock { font-size: 3.5rem; font-weight: bold; font-family: monospace; letter-spacing: 2px; margin: 8px 0; }
+    .progress { height: 6px; background: #e8e8e0; border-radius: 3px; overflow: hidden; margin: 6px auto 10px; max-width: 420px; }
+    .progress > div { height: 100%; width: 0; background: var(--accent-color); transition: width 0.25s linear; }
+    .plan-preview { font-size: 0.9rem; color: var(--text-main); margin: 6px 0 4px; white-space: pre-line; }
+    .main-controls { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .note-banner {
+      margin-top: 10px; padding: 8px 12px; background: #fff8e1; border: 1px solid #f0d98c;
+      border-radius: 8px; font-size: 0.85rem; display: none; text-align: left;
+    }
+    .pause-note { margin-top: 12px; text-align: left; display: none; }
+    .pause-note label { font-size: 0.85rem; font-weight: 600; }
+    .pause-note textarea { width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; }
+
+    .settings-panel {
+      margin-top: 18px; padding: 14px; background: rgba(0,0,0,0.015); border-radius: 8px;
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.9rem;
+    }
+    .settings-panel select { padding: 4px 6px; }
+
+    .modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5); justify-content: center; align-items: flex-start;
+      z-index: 100; overflow-y: auto; padding: 20px 0;
+    }
+    .modal.active { display: flex; }
+    .modal-card {
+      background: #fff; padding: 22px; border-radius: 12px; width: 92%; max-width: 460px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin: auto;
+    }
+    .rating-stars { display: flex; justify-content: space-between; margin: 14px 0; }
+    .rating-star { font-size: 1.8rem; cursor: pointer; filter: grayscale(1); transition: transform 0.1s; }
+    .rating-star.selected { filter: grayscale(0); transform: scale(1.1); }
+
+    .chart-container { margin-top: 26px; text-align: center; }
+    canvas { max-width: 100%; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; }
+
+    .alarm-chip {
+      background: #eee; padding: 4px 10px; border-radius: 16px; font-size: 0.85rem;
+      display: flex; align-items: center; gap: 6px; border: 1px solid transparent;
+    }
+    .alarm-chip.next { background: #fff3e0; border-color: var(--warn); font-weight: bold; }
+    .alarm-chip .x { cursor: pointer; color: #999; font-weight: bold; }
+
+    table.stats { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 4px; }
+    table.stats th, table.stats td { padding: 6px 8px; border-bottom: 1px solid var(--border-color); text-align: center; }
+    table.stats th:first-child, table.stats td:first-child { text-align: left; }
+    table.stats th { color: var(--text-muted); font-weight: 600; }
+    td.low { color: #aaa; }
+    .kpis { display: flex; flex-wrap: wrap; gap: 10px; }
+    .kpi { flex: 1 1 130px; background: #fff; border: 1px solid var(--border-color); border-radius: 10px; padding: 10px; text-align: center; }
+    .kpi b { display: block; font-size: 1.3rem; margin-bottom: 2px; }
+    .kpi span { font-size: 0.75rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="taichi-bg"></div>
+
+  <div class="container">
+    <header>
+      <h1>專注鬧鐘</h1>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="focus" onclick="switchTab('focus')">🎯 專注時段<span class="tab-badge" id="badge-focus"></span></button>
+      <button class="tab-btn" data-tab="alarm" onclick="switchTab('alarm')">⏰ 24h 鬧鐘<span class="tab-badge" id="badge-alarm"></span></button>
+      <button class="tab-btn" data-tab="data" onclick="switchTab('data')">📊 數據對照</button>
+    </div>
+
+    <!-- ============ 1. 專注時段 ============ -->
+    <div id="tab-focus" class="tab-content active">
+
+      <div id="setupBox" class="card">
+        <h3>① 開始前：先把這一段想清楚</h3>
+
+        <div class="field">
+          <label for="taskName">這一段要做的「一件事」</label>
+          <input type="text" id="taskName" maxlength="80" placeholder="例如：寫完報告第 2 節">
+        </div>
+
+        <div class="field">
+          <label>類型</label>
+          <div class="chip-row">
+            <button class="chip" id="typeDeep" onclick="setType('deep')">🧠 深度（需要動腦）</button>
+            <button class="chip" id="typeShallow" onclick="setType('shallow')">🧹 淺層（例行雜事）</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>預估要花多久？（也是這一段的時間長度）</label>
+          <div class="row">
+            <div class="chip-row" id="durChips"></div>
+            <input type="number" id="customMinutes" min="1" max="600" placeholder="自訂分鐘" style="width: 110px;" oninput="onCustomMinutes()">
+          </div>
+          <div class="hint" id="calibHint"></div>
+        </div>
+
+        <div class="field">
+          <label>如果……，我就……（if-then 計畫）</label>
+          <div class="row">
+            <input class="grow" type="text" id="ifInput" maxlength="80" placeholder="如果：例如 坐到書桌前 / 午休結束" oninput="updatePlanPreview()">
+            <input class="grow" type="text" id="thenInput" maxlength="120" placeholder="我就：例如 先打開檔案，寫第一句" oninput="updatePlanPreview()">
+          </div>
+          <details class="info">
+            <summary>為什麼要填這個？</summary>
+            <p>if-then 計畫（Gollwitzer & Sheeran 2006 的統合分析，94 項研究）對達成目標有中到大的效果（d = 0.65）。但多數研究是健康行為等情境，用在工作上的證據較少，請當作「值得試」而不是保證有效。</p>
+          </details>
+          <div class="hint" id="lastNextHint"></div>
+        </div>
+
+        <div class="error" id="setupError"></div>
+      </div>
+
+      <div class="timer-display-box">
+        <div class="timer-mode-title" id="focusTitle">準備開始</div>
+        <div class="timer-clock" id="focusClock">50:00</div>
+        <div class="progress"><div id="focusBar"></div></div>
+        <div class="plan-preview" id="planPreview"></div>
+        <div class="main-controls" id="focusControls"></div>
+        <div class="pause-note" id="pauseNoteBox">
+          <label for="pauseNote">暫停／被打斷了？先寫下「做到哪、下一步是什麼」，再去處理</label>
+          <textarea id="pauseNote" rows="2" placeholder="例如：第 2 節寫到結論，下一步補圖表說明" oninput="onPauseNoteInput()"></textarea>
+        </div>
+        <div class="note-banner" id="sessionNote"></div>
+      </div>
+    </div>
+
+    <!-- ============ 2. 24h 鬧鐘 ============ -->
+    <div id="tab-alarm" class="tab-content">
+      <div class="chip-row" style="margin-bottom: 12px;" id="alarmPresets"></div>
+      <div class="field">
+        <label>自訂鬧鐘（時間 + 到時候要做的事）</label>
+        <div class="row">
+          <input type="time" id="alarmTimeInput" style="width: auto;">
+          <input class="grow" type="text" id="alarmLabelInput" maxlength="60" placeholder="到時候要做什麼？例如：打開報告，寫第一段">
+          <button class="btn" onclick="addAlarmFromInput()">新增鬧鐘</button>
+        </div>
+        <div class="hint">鬧鐘用「時間」當提示，後面寫的是你到時候要做的具體動作，這就是一種 if-then 計畫。新增後會自動倒數到下一個鬧鐘，響完自動接續下一個。</div>
+      </div>
+      <ul id="alarmList" style="list-style: none; display: flex; flex-wrap: wrap; gap: 8px;"></ul>
+
+      <div class="timer-display-box">
+        <div class="timer-mode-title" id="alarmTitle">未設定鬧鐘（請從上方新增）</div>
+        <div class="timer-clock" id="alarmClock">00:00</div>
+        <div class="main-controls">
+          <button class="btn btn-primary btn-lg" id="alarmToggleBtn" onclick="alarmToggle()">▶️ 啟動</button>
+          <button class="btn btn-lg" onclick="alarmReset()">⏹️ 重置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 3. 數據對照 ============ -->
+    <div id="tab-data" class="tab-content">
+      <div class="card">
+        <h3>概況</h3>
+        <div class="kpis" id="kpiBox"></div>
+      </div>
+      <div class="card">
+        <h3>依預設時長</h3>
+        <div id="tblLen"></div>
+      </div>
+      <div class="card">
+        <h3>依「這一段之前的休息」長度</h3>
+        <div id="tblBreak"></div>
+        <div class="hint">只計算「上一段結束後 30 分鐘內開始」的下一段。</div>
+      </div>
+      <div class="card">
+        <h3>依任務類型</h3>
+        <div id="tblType"></div>
+      </div>
+      <div class="card">
+        <h3>最近 8 次：預估 vs 實際</h3>
+        <div id="tblRecent"></div>
+      </div>
+      <div class="hint">這是「自己對自己」的比較：每天的任務、心情、睡眠都不同，樣本少時差異多半是雜訊（灰字代表少於 5 筆）。拿來當線索，不要當結論。</div>
+    </div>
+
+    <!-- 全域設定 -->
+    <div class="settings-panel">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <label for="soundSelect">🔔 音效：</label>
+        <select id="soundSelect" onchange="saveSettings()"></select>
+        <button class="btn" onclick="testSound()" style="padding: 4px 8px; font-size: 0.8rem;">🔊 試聽</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <label for="ringDuration">響鈴長度：</label>
+        <select id="ringDuration" onchange="saveSettings()">
+          <option value="1">1秒</option>
+          <option value="3" selected>3秒</option>
+          <option value="5">5秒</option>
+          <option value="10">10秒</option>
+          <option value="60">持續到按掉(最長60秒)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 歷史趨勢圖 -->
+    <div class="chart-container">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <h3 style="font-size: 1.1rem;">專注度歷史趨勢圖</h3>
+        <button class="btn" onclick="exportCSV()" style="font-size: 0.8rem;">📥 匯出 CSV</button>
+      </div>
+      <canvas id="trendChart" width="740" height="260"></canvas>
+      <div class="hint">空心圓 = 該段沒在時間內完成。</div>
+    </div>
+  </div>
+
+  <!-- 檢核彈窗（專注時段結束） -->
+  <div class="modal" id="checkModal">
+    <div class="modal-card">
+      <h2>🎯 這一段結束了</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 4px;" id="modalSubTitle"></p>
+
+      <div class="rating-stars" id="ratingStars">
+        <span class="rating-star" onclick="setRating(1)">⭐</span>
+        <span class="rating-star" onclick="setRating(2)">⭐</span>
+        <span class="rating-star" onclick="setRating(3)">⭐</span>
+        <span class="rating-star" onclick="setRating(4)">⭐</span>
+        <span class="rating-star" onclick="setRating(5)">⭐</span>
+      </div>
+
+      <div class="field">
+        <label>這一段原本要做的事，完成了嗎？</label>
+        <div class="chip-row">
+          <button class="chip" id="doneYes" onclick="setDone(true)">✅ 完成</button>
+          <button class="chip" id="doneNo" onclick="setDone(false)">⏳ 還沒完成</button>
+        </div>
+      </div>
+
+      <div class="field" id="extraBox" style="display: none;">
+        <label for="extraMin">大概還需要幾分鐘？（可留空）</label>
+        <input type="number" id="extraMin" min="1" max="600">
+        <div class="hint">這個數字會用來校正你下次的預估。</div>
+      </div>
+
+      <div class="field">
+        <label for="nextStep" id="nextLabel">下一步是什麼？（先寫下來，再去休息）</label>
+        <textarea id="nextStep" rows="2" placeholder="一句具體動作，例如：補第 3 張圖的說明"></textarea>
+        <div class="hint">沒做完就切換去做別的事，注意力會被「殘留」在原任務上（Leroy 2009）；為未完成的目標寫下具體計畫，可以消除它對後續任務的干擾（Masicampo & Baumeister 2011）。</div>
+      </div>
+
+      <div class="field">
+        <label for="activityNote">備註（可選）</label>
+        <input type="text" id="activityNote" maxlength="120">
+      </div>
+
+      <div class="field">
+        <label>休息多久？</label>
+        <div class="chip-row" id="breakChips"></div>
+        <div class="hint" id="breakHint"></div>
+      </div>
+
+      <div class="error" id="checkError"></div>
+      <button class="btn btn-primary" id="checkBtn" style="width: 100%; padding: 10px;" onclick="submitCheck()">記錄 ➜ 開始休息</button>
+    </div>
+  </div>
+
+  <!-- 提示彈窗（休息結束 / 鬧鐘） -->
+  <div class="modal" id="noticeModal">
+    <div class="modal-card" style="text-align: center;">
+      <h2 id="noticeTitle">時間到</h2>
+      <p style="color: var(--text-muted); margin: 12px 0 18px; white-space: pre-line;" id="noticeText"></p>
+      <button class="btn btn-primary" id="noticeBtn" style="width: 100%; padding: 12px; font-size: 1rem;" onclick="dismissNotice()">知道了</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 可調整的設定
+    // =========================================================
+    const DURATION_PRESETS = [25, 50, 60, 90];
+    const BREAK_CHOICES = [0, 5, 10, 15, 20];
+    const DEFAULT_MINUTES = 50;
+    const ALARM_LABELS = {
+      '08:00': '上班', '11:50': '備餐', '12:00': '吃飯',
+      '13:00': '工作', '16:45': '收尾', '17:00': '下班'
+    };
+    const MODE_NAMES = { focus: '專注時段', countdown: '間隔倒數', alarm: '時段鬧鐘', pomodoro: '番茄鐘' };
+    const TYPE_NAMES = { deep: '深度', shallow: '淺層' };
+    const KEYS = {
+      settings: 'focus_settings', alarms: 'focus_alarms_v3', alarmsOld: 'focus_alarms_v2',
+      session: 'focus_session_v1', logs: 'focus_history_logs', lastNext: 'focus_last_next_v1',
+      lastBreak: 'focus_last_break_v1', tab: 'focus_tab_v2'
+    };
+
+    // ---------- 小工具 ----------
+    function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function el(id) { return document.getElementById(id); }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function fmt(sec) {
+      sec = Math.max(0, Math.round(sec));
+      const h = Math.floor(sec / 3600);
+      const m = pad2(Math.floor((sec % 3600) / 60));
+      const s = pad2(sec % 60);
+      return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
+    }
+
+
+    // =========================================================
+    // Web Audio 音效（俏皮版）
+    // =========================================================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null, masterGain = null, activeOscs = [];
+
+    function initAudio() {
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    ['click', 'touchstart', 'keydown'].forEach(ev => {
+      document.addEventListener(ev, () => { try { initAudio(); } catch (e) {} }, { once: true });
+    });
+
+    function stopAllSounds() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (masterGain) {
+        try { masterGain.gain.cancelScheduledValues(now); masterGain.gain.setValueAtTime(0, now); } catch (e) {}
+      }
+      activeOscs.forEach(o => { try { o.stop(now); } catch (e) {} });
+      activeOscs = [];
+    }
+
+    function tone(t, pts, dur, o = {}) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = o.type || 'sine';
+      osc.frequency.setValueAtTime(pts[0][1], t + pts[0][0]);
+      for (let i = 1; i < pts.length; i++) osc.frequency.exponentialRampToValueAtTime(pts[i][1], t + pts[i][0]);
+      const vol = o.vol || 0.15;
+      const holdAt = t + Math.max(0.02, dur * (o.hold || 0.5));
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.setValueAtTime(vol, holdAt);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      if (o.lp) {
+        const f = audioCtx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = o.lp;
+        osc.connect(f); f.connect(g);
+      } else { osc.connect(g); }
+      g.connect(masterGain);
+      osc.start(t); osc.stop(t + dur + 0.05);
+      activeOscs.push(osc);
+    }
+    function bell(t, f) {
+      tone(t, [[0, f]], 0.9, { vol: 0.14, hold: 0.1 });
+      tone(t, [[0, f * 2]], 0.6, { vol: 0.05, hold: 0.1 });
+    }
+
+    const SOUNDS = {
+      beep: { label: '🔔 Beep 嗶聲', play(t) {
+        tone(t, [[0, 880]], 0.15, { type: 'square', vol: 0.06, hold: 0.8 });
+        tone(t + 0.25, [[0, 880]], 0.15, { type: 'square', vol: 0.06, hold: 0.8 });
+        return 0.9;
+      }},
+      dingdong: { label: '🛎️ Ding-Dong 門鈴', play(t) { bell(t, 987.77); bell(t + 0.45, 659.25); return 1.6; }},
+      chirpy: { label: '🍄 Chirpy Up 瑪利歐跳躍', play(t) {
+        tone(t, [[0, 400], [0.15, 1200]], 0.2, { type: 'square', vol: 0.05, hold: 0.7 }); return 0.8;
+      }},
+      magic: { label: '✨ Magic Chime 魔法音樂', play(t) {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(t + i * 0.1, [[0, f]], 0.5, { type: 'triangle', vol: 0.1, hold: 0.1 }));
+        return 1.6;
+      }},
+      coin: { label: '🪙 Coin Drop 金幣聲', play(t) {
+        tone(t, [[0, 987.77]], 0.09, { type: 'square', vol: 0.05, hold: 0.8 });
+        tone(t + 0.08, [[0, 1318.5]], 0.5, { type: 'square', vol: 0.05, hold: 0.2 });
+        return 1.1;
+      }},
+      chick: { label: '🐥 小雞啾啾', play(t) {
+        for (let i = 0; i < 3; i++) tone(t + i * 0.11, [[0, 2400], [0.07, 3400]], 0.09, { vol: 0.08, hold: 0.7 });
+        for (let i = 0; i < 3; i++) tone(t + 0.55 + i * 0.11, [[0, 2600], [0.07, 3600]], 0.09, { vol: 0.08, hold: 0.7 });
+        return 1.2;
+      }},
+      meow: { label: '🐱 貓咪喵~', play(t) {
+        tone(t, [[0, 500], [0.18, 900], [0.55, 420]], 0.6, { type: 'sawtooth', vol: 0.08, lp: 1800, hold: 0.6 }); return 1.3;
+      }},
+      boing: { label: '🪀 彈簧 Boing', play(t) {
+        tone(t, [[0, 180], [0.1, 700], [0.45, 220]], 0.5, { type: 'triangle', vol: 0.2, hold: 0.6 });
+        tone(t + 0.55, [[0, 220], [0.08, 560], [0.3, 260]], 0.35, { type: 'triangle', vol: 0.15, hold: 0.5 });
+        return 1.2;
+      }},
+      whistle: { label: '🎺 滑音哨 Swoop', play(t) {
+        tone(t, [[0, 400], [0.45, 1900], [0.7, 700]], 0.75, { vol: 0.12, hold: 0.7 }); return 1.3;
+      }},
+      bubble: { label: '🫧 泡泡 Pop', play(t) {
+        [[0, 500], [0.13, 750], [0.24, 620], [0.4, 900]].forEach(([d, f]) => tone(t + d, [[0, f], [0.06, f * 2.2]], 0.09, { vol: 0.15, hold: 0.6 }));
+        return 1.1;
+      }},
+      drum: { label: '🥁 鼓聲 Ta-da!', play(t) {
+        [0, 0.18, 0.36].forEach(d => tone(t + d, [[0, 160], [0.14, 45]], 0.18, { vol: 0.5, hold: 0.3 }));
+        [523.25, 659.25, 783.99].forEach(f => tone(t + 0.6, [[0, f]], 0.7, { type: 'triangle', vol: 0.08, hold: 0.3 }));
+        return 1.7;
+      }},
+      duck: { label: '🦆 小鴨嘎嘎', play(t) {
+        tone(t, [[0, 520], [0.12, 380]], 0.18, { type: 'sawtooth', vol: 0.06, lp: 1400, hold: 0.7 });
+        tone(t + 0.25, [[0, 520], [0.12, 380]], 0.18, { type: 'sawtooth', vol: 0.06, lp: 1400, hold: 0.7 });
+        return 1.1;
+      }},
+      fanfare: { label: '🎮 8-bit 勝利號角', play(t) {
+        [[0, 523.25, 0.1], [0.12, 523.25, 0.1], [0.24, 523.25, 0.1], [0.36, 659.25, 0.25],
+         [0.64, 523.25, 0.1], [0.76, 659.25, 0.1], [0.88, 783.99, 0.5]]
+          .forEach(([d, f, len]) => tone(t + d, [[0, f]], len, { type: 'square', vol: 0.05, hold: 0.8 }));
+        return 1.8;
+      }}
+    };
+
+    function playSound(type, duration) {
+      if (!AudioCtx) return;
+      initAudio();
+      stopAllSounds();
+      const def = SOUNDS[type] || SOUNDS.beep;
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.9;
+      masterGain.connect(audioCtx.destination);
+      const start = audioCtx.currentTime + 0.05;
+      const end = start + duration;
+      let t = start;
+      do { t += def.play(t) + 0.15; } while (t < end);
+    }
+    function ringNow() { playSound(el('soundSelect').value, parseFloat(el('ringDuration').value) || 3); }
+    function testSound() { playSound(el('soundSelect').value, 1); }
+
+    el('soundSelect').innerHTML = Object.keys(SOUNDS).map(k => `<option value="${k}">${SOUNDS[k].label}</option>`).join('');
+
+    // =========================================================
+    // 設定
+    // =========================================================
+    function saveSettings() {
+      lsSet(KEYS.settings, {
+        sound: el('soundSelect').value,
+        ring: el('ringDuration').value,
+        minutes: parseInt(el('customMinutes').value) || DEFAULT_MINUTES,
+        type: selType
+      });
+    }
+    function loadSettings() {
+      const s = lsGet(KEYS.settings, null);
+      if (!s || typeof s !== 'object') return {};
+      if (SOUNDS[s.sound]) el('soundSelect').value = s.sound;
+      if (s.ring) el('ringDuration').value = s.ring;
+      return s;
+    }
+
+    // =========================================================
+    // 全域狀態
+    // =========================================================
+    let currentTab = 'focus';
+    let selType = 'deep';
+    let historyLogs = lsGet(KEYS.logs, []);
+    if (!Array.isArray(historyLogs)) historyLogs = [];
+
+    function freshSession() {
+      return {
+        phase: 'idle',        // 'idle' | 'focus' | 'break'
+        running: false, end: 0, remaining: 0, awaiting: false,
+        planned: 0, task: '', type: 'deep', ifText: '', thenText: '',
+        interruptions: 0, pauseNote: '', startedAt: 0, prevBreakMin: null,
+        elapsedSec: 0, breakPlanned: 0, nextStep: '', lastDone: null
+      };
+    }
+    let S = freshSession();
+    function saveSession() { lsSet(KEYS.session, S); }
+
+    // =========================================================
+    // 分頁
+    // =========================================================
+    function switchTab(name) {
+      if (name === currentTab) return;
+      applyTab(name);
+    }
+    function applyTab(name) {
+      currentTab = name;
+      lsSet(KEYS.tab, name);
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      el('tab-' + name).classList.add('active');
+      if (name === 'alarm') renderAlarms();
+      if (name === 'data') renderStats();
+      refreshView();
+    }
+
+    // =========================================================
+    // 專注時段：設定畫面
+    // =========================================================
+    function renderDurChips() {
+      const cur = parseInt(el('customMinutes').value) || 0;
+      el('durChips').innerHTML = DURATION_PRESETS.map(m =>
+        `<button class="chip${cur === m ? ' selected' : ''}" onclick="pickDuration(${m})">${m} 分</button>`).join('');
+    }
+    function pickDuration(m) {
+      el('customMinutes').value = m;
+      renderDurChips(); updateCalibHint(); refreshView(); saveSettings();
+    }
+    function onCustomMinutes() { renderDurChips(); updateCalibHint(); refreshView(); saveSettings(); }
+    function getSelectedMinutes() {
+      const m = parseInt(el('customMinutes').value);
+      return m > 0 && m <= 600 ? m : 0;
+    }
+    function setType(t) {
+      selType = t;
+      el('typeDeep').classList.toggle('selected', t === 'deep');
+      el('typeShallow').classList.toggle('selected', t === 'shallow');
+      saveSettings();
+    }
+    function updatePlanPreview() {
+      const i = el('ifInput').value.trim(), t = el('thenInput').value.trim();
+      let text = '';
+      if (S.phase === 'idle') text = (i || t) ? `如果 ${i || '……'}，我就 ${t || '……'}` : '';
+      else if (S.phase === 'focus') {
+        const parts = [];
+        if (S.task) parts.push('📌 ' + S.task);
+        if (S.ifText || S.thenText) parts.push(`如果 ${S.ifText || '……'}，我就 ${S.thenText || '……'}`);
+        text = parts.join('\n');
+      }
+      el('planPreview').textContent = text;
+    }
+
+    // 預估校正（規劃謬誤：參考自己過去的實際耗時）
+    function eligibleRatios() {
+      return historyLogs
+        .filter(l => l.mode === 'focus' && l.planned > 0 && l.actual > 0)
+        .map(l => l.actual / l.planned);
+    }
+    function calibration() {
+      const rs = eligibleRatios().sort((a, b) => a - b);
+      if (rs.length < 5) return { n: rs.length, median: null };
+      const mid = rs.length % 2 ? rs[(rs.length - 1) / 2] : (rs[rs.length / 2 - 1] + rs[rs.length / 2]) / 2;
+      return { n: rs.length, median: mid };
+    }
+    function updateCalibHint() {
+      const box = el('calibHint');
+      const c = calibration();
+      const mins = getSelectedMinutes();
+      if (c.median === null) {
+        box.textContent = `人傾向低估工作時間（規劃謬誤）。累積 5 次有判定「完成與否」的紀錄後，這裡會顯示你的預估偏差（目前 ${c.n} 次）。`;
+        return;
+      }
+      const adj = mins ? Math.max(1, Math.round(mins * c.median)) : 0;
+      box.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = `依你過去 ${c.n} 次紀錄，實際花費約為預估的 ${c.median.toFixed(2)} 倍（中位數）。` +
+        (adj && adj !== mins ? `照這個比例，${mins} 分鐘的預估可考慮設成 ${adj} 分鐘。 ` : '');
+      box.appendChild(span);
+      if (adj && adj !== mins && adj <= 600) {
+        const b = document.createElement('button');
+        b.className = 'btn'; b.style.cssText = 'padding:2px 8px;font-size:0.78rem;';
+        b.textContent = `套用 ${adj} 分`;
+        b.onclick = () => pickDuration(adj);
+        box.appendChild(b);
+      }
+    }
+
+    function renderLastNextHint() {
+      const box = el('lastNextHint');
+      box.innerHTML = '';
+      const ln = lsGet(KEYS.lastNext, null);
+      if (!ln || !ln.next) return;
+      const span = document.createElement('span');
+      span.textContent = `📝 上次留給自己的下一步：${ln.next} `;
+      box.appendChild(span);
+      const b = document.createElement('button');
+      b.className = 'btn'; b.style.cssText = 'padding:2px 8px;font-size:0.78rem;';
+      b.textContent = '帶入';
+      b.onclick = () => {
+        el('thenInput').value = ln.next;
+        if (ln.task && !el('taskName').value.trim()) el('taskName').value = ln.task;
+        updatePlanPreview();
+      };
+      box.appendChild(b);
+    }
+
+    // =========================================================
+    // 專注時段：流程控制
+    // =========================================================
+    function startSession() {
+      initAudio();
+      const mins = getSelectedMinutes();
+      if (!mins) { el('setupError').textContent = '請先選擇或輸入專注時間（1–600 分鐘）'; return; }
+      el('setupError').textContent = '';
+      const lb = lsGet(KEYS.lastBreak, null);
+      const prev = (lb && typeof lb.ts === 'number' && Date.now() - lb.ts <= 30 * 60 * 1000) ? lb.breakMin : null;
+      S = freshSession();
+      S.phase = 'focus'; S.running = true;
+      S.planned = mins; S.remaining = mins * 60; S.end = Date.now() + mins * 60000;
+      S.task = el('taskName').value.trim();
+      S.type = selType;
+      S.ifText = el('ifInput').value.trim();
+      S.thenText = el('thenInput').value.trim();
+      S.startedAt = Date.now();
+      S.prevBreakMin = prev;
+      lsSet(KEYS.lastNext, null);
+      el('pauseNote').value = '';
+      saveSession(); saveSettings();
+      showNote('');
+      renderControls(); refreshView();
+    }
+
+    function pauseSession() {
+      if (S.phase !== 'focus' || !S.running) return;
+      S.remaining = Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
+      S.running = false;
+      saveSession(); renderControls(); refreshView();
+    }
+    function resumeSession() {
+      if (S.phase !== 'focus' || S.running || S.awaiting) return;
+      initAudio();
+      S.end = Date.now() + S.remaining * 1000;
+      S.running = true;
+      saveSession(); renderControls(); refreshView();
+    }
+    function interrupt() {
+      if (S.phase !== 'focus' || !S.running) return;
+      S.interruptions++;
+      pauseSession();
+      setTimeout(() => { try { el('pauseNote').focus(); } catch (e) {} }, 50);
+    }
+    function onPauseNoteInput() { S.pauseNote = el('pauseNote').value; saveSession(); }
+
+    function finishEarly() {
+      if (S.phase !== 'focus' || S.awaiting) return;
+      if (S.running) {
+        S.remaining = Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
+        S.running = false;
+      }
+      beginCheck(Math.max(0, S.planned * 60 - S.remaining));
+    }
+
+    let abandonArmed = false, abandonTimer = null;
+    function abandonSession(btn) {
+      if (!abandonArmed) {
+        abandonArmed = true;
+        btn.textContent = '再按一次確認放棄（不記錄）';
+        abandonTimer = setTimeout(() => { abandonArmed = false; renderControls(); }, 3000);
+        return;
+      }
+      clearTimeout(abandonTimer); abandonArmed = false;
+      resetToIdle(false);
+    }
+
+    function renderControls() {
+      const box = el('focusControls');
+      let html = '';
+      if (S.phase === 'idle') {
+        html = `<button class="btn btn-primary btn-lg" onclick="startSession()">▶️ 開始專注</button>`;
+      } else if (S.phase === 'focus' && !S.awaiting) {
+        if (S.running) {
+          html = `<button class="btn btn-warn btn-lg" onclick="pauseSession()">⏸️ 暫停</button>
+                  <button class="btn btn-lg" onclick="interrupt()">🔔 被打斷 +1（${S.interruptions}）</button>`;
+        } else {
+          html = `<button class="btn btn-primary btn-lg" onclick="resumeSession()">▶️ 繼續</button>`;
+        }
+        html += `<button class="btn btn-lg" onclick="finishEarly()">✅ 提早完成</button>
+                 <button class="btn btn-lg" onclick="abandonSession(this)">✖ 放棄</button>`;
+      } else if (S.phase === 'break' && !S.awaiting) {
+        html = `<button class="btn btn-lg" onclick="skipBreak()">⏭️ 結束休息</button>`;
+      }
+      box.innerHTML = html;
+      el('pauseNoteBox').style.display = (S.phase === 'focus' && !S.running && !S.awaiting) ? 'block' : 'none';
+      if (S.phase === 'focus' && !S.running && !S.awaiting) el('pauseNote').value = S.pauseNote || '';
+      el('setupBox').style.display = S.phase === 'idle' ? 'block' : 'none';
+      updatePlanPreview();
+    }
+
+    function resetToIdle(prefill) {
+      const ln = lsGet(KEYS.lastNext, null);
+      S = freshSession();
+      saveSession();
+      showNote('');
+      if (prefill && ln && ln.done === false) {
+        el('taskName').value = ln.task || '';
+        el('thenInput').value = ln.next || '';
+        el('ifInput').value = '';
+      } else if (prefill) {
+        el('taskName').value = '';
+        el('ifInput').value = '';
+        el('thenInput').value = '';
+      }
+      renderLastNextHint(); updateCalibHint();
+      renderControls(); refreshView();
+    }
+
+    // ---------- 時段結束 → 檢核 ----------
+    function beginCheck(elapsedSec) {
+      S.awaiting = true; S.running = false; S.elapsedSec = elapsedSec;
+      saveSession(); renderControls(); refreshView();
+      pushModal({ kind: 'check', elapsedSec, done: null, rating: 0, breakMin: suggestBreak(S.planned, S.type) });
+    }
+    function suggestBreak(planned, type) { return (type === 'deep' && planned >= 45) ? 10 : 5; }
+
+    function onFocusComplete() { beginCheck(S.planned * 60); }
+
+    // ---------- 休息 ----------
+    function startBreak(min) {
+      S.phase = 'break'; S.running = true; S.awaiting = false;
+      S.breakPlanned = min; S.remaining = min * 60; S.end = Date.now() + min * 60000;
+      saveSession(); renderControls(); refreshView();
+    }
+    function onBreakComplete() {
+      S.running = false; S.remaining = 0; S.awaiting = true;
+      saveSession(); renderControls(); refreshView();
+      const ns = S.nextStep;
+      pushModal({
+        kind: 'notice',
+        title: '☕ 休息結束！',
+        text: ns ? `下一步：${ns}` : '準備好就開始下一段。',
+        btn: '回到計畫',
+        after: () => { lsSet(KEYS.lastBreak, { ts: Date.now(), breakMin: S.breakPlanned }); resetToIdle(true); }
+      });
+    }
+    function skipBreak() {
+      if (S.phase !== 'break' || S.awaiting) return;
+      const rem = S.running ? Math.max(0, Math.ceil((S.end - Date.now()) / 1000)) : S.remaining;
+      const taken = Math.round(Math.max(0, S.breakPlanned * 60 - rem) / 60);
+      lsSet(KEYS.lastBreak, { ts: Date.now(), breakMin: taken });
+      resetToIdle(true);
+    }
+
+    // =========================================================
+    // 計時引擎
+    // =========================================================
+    function tick() {
+      const now = Date.now();
+      if (S.running) {
+        const diff = S.end - now;
+        if (diff <= 0) {
+          S.running = false; S.remaining = 0;
+          if (S.phase === 'focus') onFocusComplete();
+          else if (S.phase === 'break') onBreakComplete();
+        } else {
+          S.remaining = Math.ceil(diff / 1000);
+        }
+      }
+      if (alarmT.running) {
+        const d = alarmT.end - now;
+        if (d <= 0) { alarmT.running = false; alarmT.remaining = 0; onAlarmComplete(); }
+        else alarmT.remaining = Math.ceil(d / 1000);
+      }
+      refreshView();
+    }
+    (function startTicker() {
+      let workerOk = false;
+      try {
+        const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},250)'], { type: 'application/javascript' })));
+        w.onmessage = tick;
+        workerOk = true;
+      } catch (e) {}
+      setInterval(tick, workerOk ? 1000 : 250);
+      document.addEventListener('visibilitychange', tick);
+    })();
+
+    // =========================================================
+    // 畫面更新
+    // =========================================================
+    function refreshView() {
+      // 專注時段
+      let title, secs, total;
+      if (S.phase === 'idle') {
+        const m = getSelectedMinutes();
+        title = '準備開始'; secs = m * 60; total = m * 60;
+      } else if (S.phase === 'focus') {
+        title = S.awaiting ? '⏰ 時間到！請完成檢核'
+          : `🎯 專注中 · ${TYPE_NAMES[S.type] || ''}${S.running ? '' : '（已暫停）'}`;
+        secs = S.remaining; total = S.planned * 60;
+      } else {
+        title = S.awaiting ? '☕ 休息結束' : `☕ 休息中（${S.breakPlanned} 分）`;
+        secs = S.remaining; total = S.breakPlanned * 60;
+      }
+      el('focusTitle').textContent = title;
+      el('focusClock').textContent = fmt(secs);
+      const pct = total > 0 ? Math.min(100, Math.max(0, (1 - secs / total) * 100)) : 0;
+      el('focusBar').style.width = (S.phase === 'idle' ? 0 : pct) + '%';
+
+      // 鬧鐘
+      el('alarmTitle').textContent = alarmT.title + (!alarmT.running && alarmT.userPaused && alarms.length ? '（已暫停）' : '');
+      el('alarmClock').textContent = fmt(alarmT.remaining);
+      const ab = el('alarmToggleBtn');
+      ab.textContent = alarmT.running ? '⏸️ 暫停' : '▶️ 啟動';
+      ab.style.background = alarmT.running ? 'var(--warn)' : 'var(--accent-color)';
+
+      // 分頁標籤
+      const bf = el('badge-focus'), ba = el('badge-alarm');
+      if (S.running) { bf.textContent = fmt(S.remaining); bf.classList.add('on'); } else { bf.textContent = ''; bf.classList.remove('on'); }
+      if (alarmT.running) { ba.textContent = fmt(alarmT.remaining); ba.classList.add('on'); } else { ba.textContent = ''; ba.classList.remove('on'); }
+
+      // 瀏覽器分頁標題
+      if (S.running) document.title = `${S.phase === 'break' ? '☕' : '🎯'} ${fmt(S.remaining)} · 專注鬧鐘`;
+      else if (alarmT.running) document.title = `⏰ ${fmt(alarmT.remaining)} · 專注鬧鐘`;
+      else document.title = '專注鬧鐘 (證據導向版)';
+    }
+
+    function showNote(text) {
+      const n = el('sessionNote');
+      if (text) { n.textContent = text; n.style.display = 'block'; } else n.style.display = 'none';
+    }
+
+    // =========================================================
+    // 24h 鬧鐘
+    // =========================================================
+    let alarms = [];                 // [{ t: '08:00', label: '上班' }]
+    let nextAlarmKey = '';
+    let currentAlarm = null;
+    const alarmT = { running: false, end: 0, remaining: 0, total: 0, title: '未設定鬧鐘（請從上方新增）', userPaused: false };
+
+    function normalizeAlarms(raw) {
+      const map = new Map();
+      (Array.isArray(raw) ? raw : []).forEach(item => {
+        let t, label = '';
+        if (typeof item === 'string') t = item;
+        else if (item && typeof item === 'object') {
+          t = item.t || item.time || item.value || item.at;
+          if (typeof item.label === 'string') label = item.label;
+        }
+        if (typeof t !== 'string') return;
+        const m = t.match(/^(\d{1,2}):(\d{2})/);
+        if (!m) return;
+        const h = Number(m[1]), mi = Number(m[2]);
+        if (h > 23 || mi > 59) return;
+        const key = pad2(h) + ':' + m[2];
+        if (typeof item === 'string' && !label) label = ALARM_LABELS[key] || '';
+        map.set(key, { t: key, label: label.slice(0, 60) });
+      });
+      return [...map.values()].sort((a, b) => a.t < b.t ? -1 : 1);
+    }
+    function saveAlarms() { lsSet(KEYS.alarms, alarms); }
+
+    function renderAlarmPresets() {
+      el('alarmPresets').innerHTML = Object.keys(ALARM_LABELS).map(t =>
+        `<button class="btn" onclick="addAlarm('${t}', '${ALARM_LABELS[t]}')">${t} ${ALARM_LABELS[t]}</button>`).join('') +
+        `<button class="btn btn-primary" onclick="addAllPresetAlarms()">一鍵全選新增</button>`;
+    }
+    function addAlarm(t, label, silent) {
+      alarms = normalizeAlarms(alarms.concat([{ t, label }]));
+      saveAlarms();
+      if (!silent) { renderAlarms(); armNextAlarm(); }
+    }
+    function addAlarmFromInput() {
+      const t = el('alarmTimeInput').value;
+      if (!t) return;
+      addAlarm(t, el('alarmLabelInput').value.trim());
+      el('alarmLabelInput').value = '';
+    }
+    function addAllPresetAlarms() {
+      Object.keys(ALARM_LABELS).forEach(t => addAlarm(t, ALARM_LABELS[t], true));
+      renderAlarms(); armNextAlarm();
+    }
+    function removeAlarm(i) {
+      alarms.splice(i, 1);
+      saveAlarms(); armNextAlarm();
+    }
+    function renderAlarms() {
+      el('alarmList').innerHTML = alarms.map((a, i) => {
+        const cls = a.t === nextAlarmKey ? 'alarm-chip next' : 'alarm-chip';
+        return `<li class="${cls}">⏰ ${esc(a.t)}${a.label ? ' ' + esc(a.label) : ''}
+          <span class="x" onclick="removeAlarm(${i})">×</span></li>`;
+      }).join('');
+    }
+    function findNextAlarm() {
+      if (!alarms.length) return null;
+      const now = Date.now(), today = new Date().getDate();
+      const c = alarms.map(a => {
+        const [h, m] = a.t.split(':').map(Number);
+        const d = new Date(); d.setHours(h, m, 0, 0);
+        if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+        return { a, ts: d.getTime(), tomorrow: d.getDate() !== today };
+      });
+      c.sort((x, y) => x.ts - y.ts);
+      return c[0];
+    }
+    function armNextAlarm() {
+      const next = findNextAlarm();
+      if (!next) {
+        alarmT.running = false; alarmT.remaining = 0; alarmT.total = 0; alarmT.userPaused = false;
+        alarmT.title = '未設定鬧鐘（請從上方新增）';
+        nextAlarmKey = ''; currentAlarm = null;
+        renderAlarms(); refreshView();
+        return;
+      }
+      initAudio();
+      nextAlarmKey = next.a.t; currentAlarm = next.a;
+      alarmT.title = `下個鬧鐘：${next.a.t}${next.a.label ? ' ' + next.a.label : ''}${next.tomorrow ? '（明日）' : ''}`;
+      alarmT.end = next.ts;
+      alarmT.total = Math.ceil((next.ts - Date.now()) / 1000);
+      alarmT.remaining = alarmT.total;
+      alarmT.running = true; alarmT.userPaused = false;
+      renderAlarms(); refreshView();
+    }
+    function alarmToggle() {
+      if (alarmT.running) {
+        alarmT.remaining = Math.max(0, Math.ceil((alarmT.end - Date.now()) / 1000));
+        alarmT.running = false; alarmT.userPaused = true;
+        refreshView();
+      } else armNextAlarm();
+    }
+    function alarmReset() { armNextAlarm(); }
+    function onAlarmComplete() {
+      const a = currentAlarm || { t: '', label: '' };
+      pushModal({
+        kind: 'notice',
+        title: '⏰ 鬧鐘時間到！',
+        text: a.label ? `${a.t}\n現在就去做：${a.label}` : a.t,
+        btn: '知道了，繼續下個鬧鐘',
+        after: () => armNextAlarm()
+      });
+    }
+
+    // =========================================================
+    // 彈窗佇列
+    // =========================================================
+    let modalQueue = [], modalActive = null;
+
+    function pushModal(task) { modalQueue.push(task); if (!modalActive) showNextModal(); }
+    function showNextModal() {
+      modalActive = modalQueue.shift() || null;
+      if (!modalActive) return;
+      ringNow();
+      if (modalActive.kind === 'check') openCheckModal(modalActive);
+      else openNotice(modalActive);
+    }
+    function closeModals() {
+      el('checkModal').classList.remove('active');
+      el('noticeModal').classList.remove('active');
+      const m = modalActive; modalActive = null;
+      return m;
+    }
+
+    // ---------- 檢核彈窗 ----------
+    function openCheckModal(m) {
+      setRating(0);
+      setDone(null);
+      el('extraMin').value = '';
+      el('nextStep').value = S.pauseNote || '';
+      el('activityNote').value = '';
+      el('checkError').textContent = '';
+      const actualMin = Math.round(m.elapsedSec / 6) / 10;
+      el('modalSubTitle').textContent = `預估 ${S.planned} 分，實際專注 ${actualMin} 分` +
+        (S.interruptions ? `，被打斷 ${S.interruptions} 次` : '') + (S.task ? `\n📌 ${S.task}` : '');
+      el('modalSubTitle').style.whiteSpace = 'pre-line';
+      renderBreakChips();
+      updateCheckBtn();
+      el('checkModal').classList.add('active');
+    }
+    function setRating(v) {
+      if (modalActive && modalActive.kind === 'check') modalActive.rating = v;
+      document.querySelectorAll('#ratingStars .rating-star').forEach((s, i) => s.classList.toggle('selected', i < v));
+    }
+    function setDone(v) {
+      if (modalActive && modalActive.kind === 'check') modalActive.done = v;
+      el('doneYes').classList.toggle('selected', v === true);
+      el('doneNo').classList.toggle('selected', v === false);
+      el('extraBox').style.display = v === false ? 'block' : 'none';
+      el('nextLabel').textContent = v === false
+        ? '下一步是什麼？（必填：沒做完的事，先寫下來再休息）'
+        : '下一步是什麼？（選填：想到就寫，休息時比較不會惦記）';
+    }
+    function renderBreakChips() {
+      const sug = modalActive ? modalActive.breakMin : 5;
+      el('breakChips').innerHTML = BREAK_CHOICES.map(m =>
+        `<button class="chip${m === sug ? ' selected' : ''}${m === sug ? ' suggest' : ''}" onclick="pickBreak(${m})">${m === 0 ? '不休息' : m + ' 分'}</button>`).join('');
+      el('breakHint').textContent =
+        '★ 為建議值（深度且 45 分鐘以上建議 10 分）。研究只能支持：短休息能降低疲勞感、提升精力（小效果）；對表現的幫助不確定，休息越長進步越大，但高消耗任務是否需要 10 分鐘以上，證據還很初步。請用「數據對照」看你自己的情況。';
+    }
+    function pickBreak(m) {
+      if (modalActive && modalActive.kind === 'check') modalActive.breakMin = m;
+      el('breakChips').querySelectorAll('.chip').forEach(c => {
+        const txt = c.textContent.replace(' ★', '').trim();
+        const val = txt === '不休息' ? 0 : parseInt(txt);
+        c.classList.toggle('selected', val === m);
+      });
+      updateCheckBtn();
+    }
+    function updateCheckBtn() {
+      const m = modalActive && modalActive.kind === 'check' ? modalActive.breakMin : 5;
+      el('checkBtn').textContent = m > 0 ? `記錄 ➜ 開始休息 ${m} 分` : '記錄（不休息）';
+    }
+
+    function submitCheck() {
+      const m = modalActive;
+      if (!m || m.kind !== 'check') return;
+      const err = el('checkError');
+      if (!m.rating) { err.textContent = '請先選擇專注度（1–5 顆星）'; return; }
+      if (m.done === null) { err.textContent = '請選擇這一段原本要做的事完成了沒'; return; }
+      const next = el('nextStep').value.trim();
+      if (m.done === false && !next) { err.textContent = '還沒完成的事，請先寫下「下一步」再休息'; return; }
+      stopAllSounds();
+
+      const elapsedMin = Math.round(m.elapsedSec / 6) / 10;
+      let extra = null;
+      if (m.done === false) {
+        const v = parseInt(el('extraMin').value);
+        extra = v > 0 ? v : null;
+      }
+      let actual = null;
+      if (m.done) actual = elapsedMin;
+      else if (extra !== null) actual = Math.round((elapsedMin + extra) * 10) / 10;
+
+      const now = new Date();
+      historyLogs.push({
+        ts: now.getTime(),
+        time: now.toLocaleString('zh-TW', { hour12: false }),
+        mode: 'focus',
+        task: S.task, type: S.type,
+        planned: S.planned, elapsed: elapsedMin, actual: actual,
+        done: m.done, extra: extra,
+        interruptions: S.interruptions,
+        prevBreakMin: S.prevBreakMin,
+        rating: m.rating,
+        ifText: S.ifText, thenText: S.thenText,
+        nextStep: next, breakMin: m.breakMin,
+        duration: S.planned,
+        note: el('activityNote').value.trim() || '未填寫'
+      });
+      lsSet(KEYS.logs, historyLogs);
+
+      if (next) lsSet(KEYS.lastNext, { task: S.task, next, done: m.done, ts: now.getTime() });
+      else lsSet(KEYS.lastNext, null);
+
+      renderChart(); renderStats(); updateCalibHint();
+
+      closeModals();
+      S.nextStep = next; S.lastDone = m.done; S.awaiting = false;
+      if (m.breakMin > 0) {
+        startBreak(m.breakMin);
+      } else {
+        lsSet(KEYS.lastBreak, { ts: Date.now(), breakMin: 0 });
+        resetToIdle(true);
+      }
+      showNextModal();
+    }
+
+    // ---------- 提示彈窗 ----------
+    function openNotice(m) {
+      el('noticeTitle').textContent = m.title;
+      el('noticeText').textContent = m.text || '';
+      el('noticeBtn').textContent = m.btn || '知道了';
+      el('noticeModal').classList.add('active');
+    }
+    function dismissNotice() {
+      stopAllSounds();
+      const m = closeModals();
+      if (m && m.after) m.after();
+      showNextModal();
+    }
+
+    // =========================================================
+    // 數據對照
+    // =========================================================
+    function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }
+    function focusLogs() { return historyLogs.filter(l => l.mode === 'focus'); }
+
+    function table(headers, rows) {
+      if (!rows.length) return '<div class="hint">還沒有資料。</div>';
+      return `<table class="stats"><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>` +
+        rows.map(r => `<tr>${r.map((c, i) => `<td${r._low && i > 0 ? ' class="low"' : ''}>${c}</td>`).join('')}</tr>`).join('') + '</table>';
+    }
+    function groupRows(logs, keyFn, order, extraCols) {
+      const g = {};
+      logs.forEach(l => { const k = keyFn(l); if (k !== null) (g[k] = g[k] || []).push(l); });
+      return order.filter(k => g[k]).map(k => {
+        const arr = g[k];
+        const row = [esc(k), arr.length, avg(arr.map(l => l.rating)).toFixed(2)];
+        if (extraCols.includes('done')) {
+          const judged = arr.filter(l => typeof l.done === 'boolean');
+          row.push(judged.length ? Math.round(judged.filter(l => l.done).length / judged.length * 100) + '%' : '–');
+        }
+        if (extraCols.includes('int')) row.push(avg(arr.map(l => l.interruptions || 0)).toFixed(1));
+        row._low = arr.length < 5;
+        return row;
+      });
+    }
+    function renderStats() {
+      const logs = focusLogs();
+      const judged = logs.filter(l => typeof l.done === 'boolean');
+      const doneRate = judged.length ? Math.round(judged.filter(l => l.done).length / judged.length * 100) + '%' : '–';
+      const c = calibration();
+      const totalMin = Math.round(logs.reduce((s, l) => s + (l.elapsed || 0), 0));
+      el('kpiBox').innerHTML = [
+        [logs.length, '專注時段數'],
+        [totalMin + ' 分', '累積專注時間'],
+        [doneRate, '時間內完成率'],
+        [c.median === null ? `（${c.n}/5）` : c.median.toFixed(2) + ' 倍', '實際 ÷ 預估（中位數）'],
+        [logs.length ? avg(logs.map(l => l.interruptions || 0)).toFixed(1) : '–', '平均被打斷次數']
+      ].map(([v, t]) => `<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join('');
+
+      el('tblLen').innerHTML = table(['預設時長', '次數', '平均專注', '時間內完成率'],
+        groupRows(logs, l => l.planned > 0 ? (l.planned <= 30 ? '≤30 分' : l.planned <= 60 ? '31–60 分' : '>60 分') : null,
+          ['≤30 分', '31–60 分', '>60 分'], ['done']));
+
+      el('tblBreak').innerHTML = table(['之前的休息', '次數', '本段平均專注'],
+        groupRows(logs, l => typeof l.prevBreakMin === 'number'
+          ? (l.prevBreakMin === 0 ? '沒休息直接接著做' : l.prevBreakMin <= 5 ? '1–5 分' : l.prevBreakMin <= 10 ? '6–10 分' : '>10 分') : null,
+          ['沒休息直接接著做', '1–5 分', '6–10 分', '>10 分'], []));
+
+      el('tblType').innerHTML = table(['類型', '次數', '平均專注', '平均被打斷'],
+        groupRows(logs, l => l.type ? (TYPE_NAMES[l.type] || null) : null, ['深度', '淺層'], ['int']));
+
+      const recent = logs.slice(-8).reverse().map(l => {
+        const ratio = l.actual > 0 && l.planned > 0 ? (l.actual / l.planned).toFixed(2) + '×' : '–';
+        const t = (l.task || '（未命名）');
+        return [esc(t.length > 14 ? t.slice(0, 14) + '…' : t), l.planned + ' 分', l.actual > 0 ? l.actual + ' 分' : '–', ratio,
+          l.done === true ? '✅' : l.done === false ? '⏳' : '–'];
+      });
+      el('tblRecent').innerHTML = table(['任務', '預估', '實際', '倍數', '完成'], recent);
+    }
+
+    // =========================================================
+    // 歷史趨勢圖（含底部時間軸）
+    // =========================================================
+    function logTimeParts(log) {
+      if (log.ts) {
+        const d = new Date(log.ts);
+        return { hm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, md: `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}` };
+      }
+      const m = String(log.time || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\D+(\d{1,2}):(\d{2})/);
+      if (m) return { hm: `${pad2(m[4])}:${m[5]}`, md: `${pad2(m[2])}/${pad2(m[3])}` };
+      return { hm: '--:--', md: '' };
+    }
+    function renderChart() {
+      const canvas = el('trendChart');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const data = historyLogs.slice(-10);
+      if (data.length === 0) {
+        ctx.fillStyle = '#999'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('尚無歷史數據，完成檢核後自動繪製趨勢圖', W / 2, H / 2);
+        return;
+      }
+      const padL = 44, padR = 28, padT = 24, padB = 60;
+      const cw = W - padL - padR, ch = H - padT - padB, baseY = H - padB;
+      const yOf = r => baseY - (r / 5) * ch;
+      const xOf = i => data.length > 1 ? padL + (i * cw) / (data.length - 1) : padL + cw / 2;
+
+      ctx.lineWidth = 1; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+      for (let i = 1; i <= 5; i++) {
+        const y = yOf(i);
+        ctx.strokeStyle = '#eee'; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillStyle = '#999'; ctx.fillText(`${i}分`, padL - 6, y + 3);
+      }
+      ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.moveTo(padL, baseY); ctx.lineTo(W - padR, baseY); ctx.stroke();
+
+      ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2; ctx.beginPath();
+      data.forEach((d, i) => { const x = xOf(i), y = yOf(d.rating || 0); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke();
+
+      let prevMd = ''; ctx.textAlign = 'center';
+      data.forEach((d, i) => {
+        const x = xOf(i), p = logTimeParts(d);
+        ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, baseY); ctx.lineTo(x, baseY + 5); ctx.stroke();
+        ctx.fillStyle = '#333'; ctx.font = '11px sans-serif'; ctx.fillText(p.hm, x, baseY + 19);
+        if (p.md && p.md !== prevMd) { ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.fillText(p.md, x, baseY + 33); prevMd = p.md; }
+      });
+      ctx.fillStyle = '#999'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText('時間 →', W - padR, H - 6);
+
+      data.forEach((d, i) => {
+        const x = xOf(i), y = yOf(d.rating || 0);
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        if (d.done === false) { ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#d9534f'; ctx.lineWidth = 2; ctx.stroke(); }
+        else { ctx.fillStyle = '#d9534f'; ctx.fill(); }
+        ctx.fillStyle = '#333'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${d.rating || 0}★`, x, y - 9);
+      });
+    }
+
+    // =========================================================
+    // CSV 匯出
+    // =========================================================
+    function csvCell(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
+    function exportCSV() {
+      if (historyLogs.length === 0) { alert('尚無數據可匯出！'); return; }
+      let csv = '﻿時間,模式,任務,類型,預估分鐘,實際分鐘,是否完成,被打斷次數,前一段休息分鐘,專注度(1-5),如果,就,下一步,休息分鐘,備註\n';
+      historyLogs.forEach(l => {
+        csv += [
+          csvCell(l.time), csvCell(MODE_NAMES[l.mode] || l.mode), csvCell(l.task), csvCell(TYPE_NAMES[l.type] || ''),
+          csvCell(l.planned !== undefined ? l.planned : l.duration), csvCell(l.actual),
+          csvCell(l.done === true ? '是' : l.done === false ? '否' : ''),
+          csvCell(l.interruptions), csvCell(l.prevBreakMin), csvCell(l.rating),
+          csvCell(l.ifText), csvCell(l.thenText), csvCell(l.nextStep), csvCell(l.breakMin), csvCell(l.note)
+        ].join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `focus_history_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================
+    // 初始化
+    // =========================================================
+    (function init() {
+      const st = loadSettings();
+
+      // 鬧鐘：新版沒有就從舊版轉換（壞格式會被丟掉）
+      let rawAlarms = lsGet(KEYS.alarms, null);
+      if (rawAlarms === null) rawAlarms = lsGet(KEYS.alarmsOld, []);
+      alarms = normalizeAlarms(rawAlarms);
+      saveAlarms();
+      renderAlarmPresets();
+
+      // 設定畫面
+      selType = st.type === 'shallow' ? 'shallow' : 'deep';
+      setType(selType);
+      el('customMinutes').value = (st.minutes > 0 && st.minutes <= 600) ? st.minutes : DEFAULT_MINUTES;
+      renderDurChips();
+
+      // 還原專注時段進度（網頁被重整也不會掉）
+      const saved = lsGet(KEYS.session, null);
+      if (saved && typeof saved === 'object' && (saved.phase === 'focus' || saved.phase === 'break')) {
+        S = Object.assign(freshSession(), saved);
+        const now = Date.now();
+        if (S.running && S.end <= now) {
+          S.running = false; S.remaining = 0;
+          showNote('頁面關閉期間，時間已經到了。');
+          saveSession();
+          if (S.phase === 'focus') { S.awaiting = true; renderControls(); refreshView(); beginCheck(S.planned * 60); }
+          else { renderControls(); onBreakComplete(); }
+        } else if (S.running) {
+          S.remaining = Math.ceil((S.end - now) / 1000);
+          showNote(`已還原進度，繼續計時中（剩餘 ${fmt(S.remaining)}）。`);
+        } else if (S.awaiting) {
+          if (S.phase === 'focus') beginCheck(S.elapsedSec || S.planned * 60);
+          else onBreakComplete();
+        } else {
+          showNote('已還原進度（目前是暫停狀態），按「繼續」即可。');
+        }
+      }
+
+      el('taskName').value = S.phase === 'idle' ? '' : S.task;
+      if (S.phase === 'idle') {
+        const ln = lsGet(KEYS.lastNext, null);
+        if (ln && ln.done === false) { el('taskName').value = ln.task || ''; el('thenInput').value = ln.next || ''; }
+      }
+      renderLastNextHint(); updateCalibHint();
+      renderControls();
+
+      let lastTab = lsGet(KEYS.tab, 'focus');
+      if (!['focus', 'alarm', 'data'].includes(lastTab)) lastTab = 'focus';
+      applyTab(lastTab);
+
+      // 有鬧鐘就一開頁面在背景倒數
+      if (alarms.length) armNextAlarm();
+
+      renderChart();
+      renderStats();
+      refreshView();
+    })();
+  </script>
+</body>
+</html>

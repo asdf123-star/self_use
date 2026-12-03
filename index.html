@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>社畜窩｜Gloria主任的教學天地</title>
+  <style>
+    :root {
+      --bg: #e9edf2;
+      --card: #f5f7fa;
+      --text: #1f2937;
+      --sec-title: #374151;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111827;
+        --card: #1f2937;
+        --text: #f3f4f6;
+        --sec-title: #d1d5db;
+        --muted: #9ca3af;
+        --border: #374151;
+      }
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto 16px;
+      box-sizing: border-box;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title {
+      font-weight: bold;
+      font-size: 16px;
+    }
+    .clock {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .section-title {
+      font-weight: bold;
+      font-size: 14px;
+      color: var(--sec-title);
+      margin: 18px 0 10px;
+      padding-left: 8px;
+      border-left: 4px solid #8b5cf6;
+    }
+    .section-title:first-of-type { margin-top: 0; }
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      color: white;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 8px;
+      text-align: center;
+      padding: 6px 10px;
+      line-height: 1.3;
+      transition: transform 0.12s, opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn:active { transform: scale(0.98); }
+    .bg-green  { background-color: #0d9488; }
+    .bg-purple { background-color: #8b5cf6; }
+    .bg-orange { background-color: #f97316; }
+    .bg-blue   { background-color: #0284c7; }
+    .bg-pink   { background-color: #db2777; }
+    .bg-indigo { background-color: #4f46e5; }
+    .footer-note {
+      margin-top: 18px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🎃歡迎回到社畜窩🎃 (╯°□°)╯︵ ┻━┻</div>
+      <div class="clock" id="liveClock"></div>
+    </div>
+
+    <div class="section-title">📚 常用工具</div>
+    <div class="grid-container">
+      <a href="focus_checker.html" target="_blank" class="btn bg-pink">⏰ 專注鬧鐘</a>
+      <a href="calendar.html" target="_blank" class="btn bg-green">🗓️ 週期行事曆</a>
+      <a href="calendar(stock).html" target="_blank" class="btn bg-blue">📈 週期行事曆（含申購）</a>
+    </div>
+
+    <div class="section-title">🌤️ 軍&氣象の復盤優化工具</div>
+    <div class="grid-container">
+      <a href="smart_roster.html" target="_blank" class="btn bg-indigo">📅 智慧排班系統</a>
+      <a href="TAF RATE.html" target="_blank" class="btn bg-indigo">✈️ TAF 修正考成</a>
+      <a href="Tolerance dispatch.html" target="_blank" class="btn bg-indigo">📋 公差勤務派遣</a>
+    </div>
+
+    <div class="footer-note">點擊按鈕將於新分頁開啟工具 · 資料皆存於本機瀏覽器</div>
+  </div>
+
+  <script>
+    function updateClock() {
+      const now = new Date();
+      const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('liveClock').textContent =
+        `${now.getMonth() + 1}/${now.getDate()}(${wd}) ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+  </script>
+
+</body>
+</html>
