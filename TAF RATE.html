@@ -38,7 +38,7 @@ th,td{border:1px solid var(--bd);padding:3px 6px;text-align:center}th{background
 <div id="out" hidden>
 <div class="card"><h2>考成結果</h2><div class="sc" id="sc"></div><p id="adv"></p>
 <button class="s bx" id="bcsv" onclick="expCSV()">匯出評分 CSV</button><button class="s bx" onclick="expPNG()">匯出對照圖 PNG</button><button class="s bx" onclick="expXLSX()">匯出 Excel (xlsx)</button></div>
-<div class="card"><h2>逐時預報／觀測對照圖</h2><div class="lg">黑實線＝預報　黑虛線＝BECMG 轉變期間／TEMPO　<span style="background:#fff;color:#e00;border:1px solid #e00">紅線</span>＝觀測　<span style="background:#ff5c5c">紅格</span>＝差距格數　NA＝無資料</div><div class="w" style="background:#fff;border:1px solid var(--bd);margin-top:6px"><div id="gr"></div></div></div>
+<div class="card"><h2>機場天氣預報記錄卡</h2><div class="lg">黑實線＝預報　黑虛線＝BECMG 轉變期間／TEMPO　<span style="background:#fff;color:#e00;border:1px solid #e00">紅線</span>＝觀測　<span style="background:#ff5c5c">紅格</span>＝差距格數　間隔統計：＋＝觀測等級低於預報、－＝高於預報；風向僅計總格數　NA＝無資料</div><div class="w" style="background:#fff;border:1px solid var(--bd);margin-top:6px"><div id="gr"></div></div></div>
 <div class="card"><details><summary><b>逐時明細表（點擊展開／收合）</b></summary><div class="w"><table id="tb"></table></div>
 <div class="mut">紅底列＝00~30 分內無 SPECI 且無整點 METAR，該時次不計分。</div></details></div></div>
 <div class="card mut"><b>評分規則</b><br>
@@ -70,7 +70,7 @@ function elems(tk){const p={};let m;for(const t of tk){
  return p}
 function ev(s){const cl=s.cl||[],cg=cl.filter(c=>AM[c.a]>=5).map(c=>c.h),lo=cl.filter(c=>c.a!='CLR').map(c=>c.h);
  const ceil=cg.length?Math.min(...cg):null,H=ceil!=null?ceil:(lo.length?Math.min(...lo):999),spd=s.spd??0,vis=s.vis??9999,wx=(s.wx||[]).join(' ');
- const aL=Math.max(1,...cl.map(c=>AM[c.a])),o={dir:s.dir,spd,gst:s.gst,vis,wx,ceil,aL,hL:hL(H),sL:lv(spd,[4,12,20,25,35]),vL:visL(vis),wL:wxL(wx)};
+ const aL=Math.max(1,...cl.map(c=>AM[c.a])),o={dir:s.dir,spd,gst:s.gst,vis,wx,ceil,H,aL,hL:hL(H),sL:lv(spd,[4,12,20,25,35]),vL:visL(vis),wL:wxL(wx)};
  o.kL=ceil!=null?o.hL:aL;o.cl=cl.map(c=>c.a+String(c.h).padStart(3,'0')).join(' ')||'NSC';
  o.w=(s.dir==='VRB'?'VRB':String(s.dir??0).padStart(3,'0'))+'/'+spd+(s.gst?'G'+s.gst:'');return o}
 const skyD=(o,f)=>o.ceil==null&&f.ceil==null?Math.abs(o.aL-f.aL):Math.abs(o.hL-f.hL);
@@ -113,11 +113,11 @@ function run(){fmtTAF();const msg=$('#msg');msg.textContent='';const v=parseTAF(
   const S=mode=='base'?[cand(ev(bp),0,ALL)]:A,ef=mode=='base'?ev(bp):ev(fState(v,rh)),hr=M.filter(m=>m.d==dd&&m.h==hh);
   const sp=hr.filter(m=>m.sp&&m.mm<=30).map(m=>({m,e:ev(m.p)})).sort((a,b)=>b.e.wL-a.e.wL||Math.abs(a.m.mm-30)-Math.abs(b.m.mm-30));
   const ob=sp.length?sp[0].m:(hr.find(m=>!m.sp&&m.mm==0)||null);
-  if(!ob){rows.push({lab,dd,hh,fl,err:1});continue}
+  if(!ob){rows.push({lab,dd,hh,rh,fl,err:1});continue}
   const eo=ev(ob.p),z=score(eo,S);
-  rows.push({lab,dd,hh,fl,eo,ef,dg:z.dg,d:z.d,rf:z.rf,g:(z.dg||0)+z.d.reduce((a,b)=>a+b,0),ty:(ob.sp?'SPECI ':'METAR ')+String(ob.mm).padStart(2,'0'),temp:ob.T})}
+  rows.push({lab,dd,hh,rh,fl,eo,ef,dg:z.dg,d:z.d,rf:z.rf,g:(z.dg||0)+z.d.reduce((a,b)=>a+b,0),ty:(ob.sp?'SPECI ':'METAR ')+String(ob.mm).padStart(2,'0'),temp:ob.T})}
  if(!rows.some(r=>r.eo)){msg.textContent='選定時段內沒有可用的 METAR/SPECI，請確認日期、時段與貼上的資料。';return}
- R={rows};render()}
+ R={rows,v,Y,Mo,D,H};render()}
 function render(){const rows=R.rows,ok=rows.filter(r=>r.eo),er=rows.filter(r=>r.err);
  const sum=i=>ok.reduce((a,r)=>a+(i<0?(r.dg||0):r.d[i]),0),G=[['風向',sum(-1)],['風速',sum(0)],['能見度',sum(1)],['天氣現象',sum(2)],['雲量',sum(3)],['雲高',sum(4)]],tot=G.reduce((a,x)=>a+x[1],0),score=Math.max(0,100-tot*0.15);
  R.G=G;R.tot=tot;R.score=score;
@@ -138,23 +138,60 @@ function model(){return R.rows.map(r=>{const L={},red={},na=!r.eo;BK.forEach(b=>
   red.spd=rg(r.rf.spd,o.sL);red.dir=rg(1,1+(r.dg||0));red.vis=rg(r.rf.vis,o.vL);red.wx=rg(r.rf.wx,o.wL);
   red.amt=rg(r.rf.amt,o.aL);red.hgt=rg(r.rf.hgt,o.hL)}
  return{r,L,red,na}})}
-function grid(){const cols=model(),cw=34,rh=20,W0=190,H0=36;R.M=cols;let y=H0;const pos={};BK.forEach(b=>{pos[b[1]]=y;y+=b[2].length*rh});
- const Wd=W0+24*cw,Ht=y,T=(x,y,t,o='')=>`<text x="${x}" y="${y}" text-anchor="middle" ${o}>${t}</text>`;
+const AMN={1:'N',2:'FEW',3:'SCT',5:'BKN',6:'OVC'},p2=n=>String(n).padStart(2,'0'),p3=n=>String(n).padStart(3,'0');
+function hdrLabels(v){const o={dir:[],spd:[],vis:[],wx:[],amt:[],hgt:[]},vt=x=>p2(Math.round(Math.min(x,9999)/100));
+ v.G.forEach(g=>{if(g.type=='PROB')return;const b=g.type=='BASE',s=b?v.s:g.s,e=b?v.s:(g.type=='FM'?g.s:g.e);if(s==null)return;
+  const p=g.p,q=ev(p),m=ev(b?p:fState(v,s)),t=b?'b':g.type=='BECMG'?'c':g.type=='TEMPO'?'t':'f',add=(k,x)=>o[k].push({s,e,t,x});
+  if(b||p.spd!=null){add('dir',p.dir==='VRB'?'VRB':p3(p.dir??0));add('spd',p2(p.spd??0))}
+  if(b||p.vis!=null||p.wx!=null){const vv=p.vis!=null?p.vis:m.vis;add('vis',vt(vv));add('wx',p.wx!=null?(p.wx.join(' ')||'N'):(b||vv>=5000?'N':(m.wx||'N')))}
+  if(b||p.cl!=null){add('amt',AMN[q.aL]);add('hgt',q.H>=999?'CLR':p3(q.H))}});return o}
+function grid(){const cols=model(),cw=30,rh=18,GX=80,H0=40,SX=GX+24*cw,SW=62,IX=SX+2*SW,IW=410,rh0=R.rows[0].rh,HL=hdrLabels(R.v),G1='#2a7a2a',G2='#1b6b1b',GC='#7fb77f',BGL='#eef6ee';R.M=cols;
+ const nr=b=>b[2].length+1+(b[1]=='dir'?1:0);let y=H0;const pos={};BK.forEach(b=>{pos[b[1]]=y;y+=nr(b)*rh});const Ht=y,Wd=IX+IW;
+ const T=(x,y,t,o='')=>`<text x="${x}" y="${y}" text-anchor="middle" ${o}>${t}</text>`,Rt=(x,y,w,h,f='#fff',st=GC,sw=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`,Ln=(a,b,c,d,st=GC,sw=1)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${st}" stroke-width="${sw}"/>`;
+ const st={dir:0},K=['spd','vis','wx','amt','hgt'],OB={spd:'sL',vis:'vL',wx:'wL',amt:'aL',hgt:'hL'};K.forEach(k=>st[k]={p:0,n:0});
+ R.rows.forEach(r=>{if(!r.eo)return;st.dir+=r.dg||0;K.forEach(k=>{const d=r.eo[OB[k]]-r.rf[k];if(d>0)st[k].n+=d;else st[k].p-=d})});
+ const P=K.reduce((a,k)=>a+st[k].p,0),N=K.reduce((a,k)=>a+st[k].n,0),TT=P+N+st.dir;
  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Ht}" viewBox="0 0 ${Wd} ${Ht}" font-family="Microsoft JhengHei,Noto Sans TC,sans-serif" font-size="11"><rect width="${Wd}" height="${Ht}" fill="#fff"/>`;
- s+=`<rect x="0" y="0" width="${W0}" height="${H0}" fill="#dee2e6" stroke="#999"/>`+T(32,22,'項目','font-weight="bold"')+T(82,22,'級','font-weight="bold"')+T(140,22,'範圍','font-weight="bold"');
- cols.forEach((m,i)=>{const o=m.r.eo,f=m.r.ef,tip=m.na?'NA':`${m.r.ty} ${o.w} ${o.vis}m ${o.wx||'-'} ${o.cl} ｜評分預報 ${f.w} ${f.vis}m ${f.wx||'-'} ${f.cl}`;
-  s+=`<rect x="${W0+i*cw}" y="0" width="${cw}" height="${H0}" fill="#dee2e6" stroke="#999"><title>${m.r.lab}Z ${tip}</title></rect>`+T(W0+i*cw+cw/2,14,m.r.dd+'日','font-size="9" fill="#555"')+T(W0+i*cw+cw/2,29,String(m.r.hh).padStart(2,'0')+'Z','font-weight="bold"')});
-  BK.forEach(b=>{const k=b[1],n=b[2].length,y0=pos[k],sy={};
-  s+=`<rect x="0" y="${y0}" width="64" height="${n*rh}" fill="#f1f3f5" stroke="#555"/>`+T(32,y0+n*rh/2+4,b[0],'font-weight="bold"');
-  b[2].forEach((t,j)=>{const yy=y0+j*rh;s+=`<rect x="64" y="${yy}" width="36" height="${rh}" fill="#f8f9fa" stroke="#ccc"/>`+T(82,yy+14,j+1)+`<rect x="100" y="${yy}" width="90" height="${rh}" fill="#f8f9fa" stroke="#ccc"/><text x="104" y="${yy+14}" font-size="10">${t}</text>`;
-   cols.forEach((m,i)=>{s+=`<rect x="${W0+i*cw}" y="${yy}" width="${cw}" height="${rh}" fill="${m.na?'#e3e3e3':m.red[k].includes(j+1)?'#ff5c5c':'#fff'}" fill-opacity="${m.red[k].includes(j+1)?.7:1}" stroke="#ccc"/>`})});
-  cols.forEach((m,i)=>{if(m.na)s+=T(W0+i*cw+cw/2,y0+14,'NA','font-weight="bold" fill="#c00" font-size="10"');
-   const g={};m.L[k].forEach(z=>(g[z.l]=g[z.l]||[]).push(z));
-   Object.keys(g).forEach(l=>{const a=g[l].sort((p,q)=>(p.c=='r')-(q.c=='r')||p.d-q.d);a.forEach((z,j)=>{const yy=y0+(l-1)*rh+(z.c=='r'?.7:.3)*rh,x1=W0+i*cw+3,x2=W0+(i+1)*cw-3;
+ s+=Rt(0,0,GX,H0,BGL,G2)+Ln(0,0,GX,H0,G2)+T(60,15,'時間','font-size="10"')+T(20,35,'項目','font-size="10"');
+ cols.forEach((m,i)=>{const x=GX+i*cw,l=(m.r.hh+8)%24,o=m.r.eo,f=m.r.ef,tip=m.na?'NA':`${m.r.ty} ${o.w} ${o.vis}m ${o.wx||'-'} ${o.cl}`;
+  s+=`<rect x="${x}" y="0" width="${cw}" height="${H0}" fill="${BGL}" stroke="${G2}"><title>${m.r.lab}Z(${p2(l)}L) ${tip}</title></rect>`+T(x+cw/2,18,l==0?24:p2(l),'font-weight="bold" font-size="13"')+T(x+cw/2,33,p2(m.r.hh)+'Z','font-size="9" fill="#666"')});
+ const NM={dir:'風向(十度)',spd:'風速(KT)',vis:'能見度(KM)',wx:'天氣(符號)',amt:'雲量(8分量)',hgt:'雲幕高(百呎)'},oy={};
+ BK.forEach(b=>{const k=b[1],n=b[2].length,y0=pos[k],hh=nr(b)*rh,yl=y0+rh,sy={};
+  s+=Rt(0,y0,44,hh,BGL,G2);[...NM[k]].forEach((ch,j,a)=>{s+=T(22,y0+hh/2+(j-(a.length-1)/2)*14+4,ch,'font-size="12" font-weight="bold"')});
+  s+=Rt(44,y0,36,rh,'#fff',G2)+Ln(44,y0,80,y0+rh,G2)+T(73,y0+9,'Pr','font-size="8"')+T(51,y0+16,'CL','font-size="8"');
+  for(let j=0;j<n;j++)s+=Rt(44,yl+j*rh,36,rh,BGL)+T(62,yl+j*rh+13,j+1);
+  if(k=='dir')s+=Rt(44,yl+n*rh,36,rh,BGL)+T(62,yl+n*rh+13,'實');
+  cols.forEach((m,i)=>{const x=GX+i*cw;s+=Rt(x,y0,cw,rh,m.na?'#e3e3e3':'#fff');
+   for(let j=0;j<n;j++){const rd=m.red[k].includes(j+1);s+=`<rect x="${x}" y="${yl+j*rh}" width="${cw}" height="${rh}" fill="${m.na?'#e3e3e3':rd?'#ff5c5c':'#fff'}" fill-opacity="${rd?.65:1}" stroke="${GC}"/>`}
+   if(k=='dir')s+=Rt(x,yl+n*rh,cw,rh,m.na?'#e3e3e3':'#fff')+(m.r.eo?T(x+cw/2,yl+n*rh+12,m.r.eo.dir==='VRB'?'VRB':p3(m.r.eo.dir??0),'font-size="9" fill="#c00"'):'');
+   if(m.na)s+=T(x+cw/2,yl+13,'NA','font-weight="bold" fill="#c00" font-size="10"')});
+  HL[k].forEach(L=>{if(L.e<rh0||L.s>rh0+23)return;const c1=Math.max(0,L.s-rh0),c2=Math.min(23,L.e-rh0),x1=GX+c1*cw,x2=GX+(c2+1)*cw,ty=y0+13,fs='font-size="11" font-weight="bold"';
+   if(L.t=='b'||L.t=='f')s+=`<text x="${x1+3}" y="${ty}" ${fs}>${L.x}</text>`;
+   else{const a=L.t=='c'?['&lt;','&gt;']:['(',')'];s+=T(x1+7,ty,a[0],fs)+T(x2-7,ty,a[1],fs)+T((x1+x2)/2,ty,L.x,fs)}});
+  cols.forEach((m,i)=>{const g={};m.L[k].forEach(z=>(g[z.l]=g[z.l]||[]).push(z));
+   Object.keys(g).forEach(l=>g[l].forEach(z=>{const yy=yl+(l-1)*rh+(z.c=='r'?.7:.3)*rh,x1=GX+i*cw+3,x2=GX+(i+1)*cw-3;
     s+=`<line x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}" stroke="${z.c=='r'?'#e00':'#000'}" stroke-width="${z.c=='r'?2.2:1.8}"${z.d?' stroke-dasharray="5 3"':''}/>`;
-    if(!z.d)(sy[i]=sy[i]||{})[z.c+l]=yy})})});
-  s+=`<rect x="0" y="${y0}" width="${Wd}" height="${n*rh}" fill="none" stroke="#333" stroke-width="1.5"/>`;
-  for(let i=1;i<24;i++){const A=sy[i-1]||{},B=sy[i]||{};Object.keys(B).forEach(q=>{if(A[q]!=null)s+=`<line x1="${W0+i*cw-3}" x2="${W0+i*cw+3}" y1="${A[q]}" y2="${B[q]}" stroke="${q[0]=='r'?'#e00':'#000'}" stroke-width="${q[0]=='r'?2.2:1.8}"/>`})}});
+    if(!z.d)(sy[i]=sy[i]||{})[z.c+l]=yy}))});
+  for(let i=1;i<24;i++){const A=sy[i-1]||{},B=sy[i]||{};Object.keys(B).forEach(q=>{if(A[q]!=null)s+=Ln(GX+i*cw-3,A[q],GX+i*cw+3,B[q],q[0]=='r'?'#e00':'#000',q[0]=='r'?2.2:1.8)})}
+  s+=Rt(0,y0,SX,hh,'none',G2,1.6);
+  s+=Rt(SX,y0,SW,hh,'#fff',G2);
+  if(k=='dir')s+=`<circle cx="${SX+SW/2}" cy="${y0+hh/2}" r="11" fill="none" stroke="#c00"/>`+T(SX+SW/2,y0+hh/2+5,st.dir,'font-size="14" fill="#c00" font-weight="bold"');
+  else s+=T(SX+SW/2,y0+hh/3+4,'+ '+st[k].p,'font-size="14" fill="#c00"')+T(SX+SW/2,y0+hh*2/3+4,'− '+st[k].n,'font-size="14" fill="#c00"');
+  s+=Rt(SX+SW,y0,SW,hh,'#fff',G2)});
+ s+=Rt(SX,0,2*SW,H0,BGL,G2)+T(SX+SW,16,'間隔統計','font-size="11"')+T(SX+SW/2,33,'分項正負間隔','font-size="8"')+T(SX+SW*1.5,33,'正負間隔合計','font-size="8"');
+ const cx=SX+SW*1.5,mid=k=>pos[k]+7*rh/2;
+ s+=T(cx,mid('vis')+5,'+ '+P,'font-size="15" fill="#c00" font-weight="bold"')+T(cx,mid('wx')+5,'− '+N,'font-size="15" fill="#c00" font-weight="bold"')+T(cx,mid('amt')+5,'間隔總計','font-size="10"')+T(cx,mid('hgt')+6,TT,'font-size="18" fill="#c00" font-weight="bold"');
+ // info panel
+ const hm=($('#taf').value.match(/\b[A-Z]{4}\s+(\d{2})(\d{2})(\d{2})Z/)||[]),st0=Date.UTC(R.Y,R.Mo-1,R.D,R.H);let it=null;
+ if(hm[1])[-1,0,1].forEach(o=>{const c=Date.UTC(R.Y,R.Mo-1+o,+hm[1],+hm[2],+hm[3]);if(it==null||Math.abs(c-st0)<Math.abs(it-st0))it=c});
+ const L8=t=>new Date(t+8*36e5),md=d=>`${d.getUTCMonth()+1}/${d.getUTCDate()} ${p2(d.getUTCHours())}L`,a=L8(st0),z=L8(st0+24*36e5),d0=it!=null?L8(it):null;
+ const tl=($('#taf').value||'').split('\n').flatMap(l=>l.match(/.{1,58}/g)||[]),X=IX,tx=(y,t,o='')=>`<text x="${X+12}" y="${y}" ${o}>${t}</text>`;
+ s+=Rt(X,0,IW,H0,'#fff',G2,1.6)+T(X+IW/2,27,'機場天氣預報記錄卡','font-size="19" font-weight="bold" fill="'+G1+'"');
+ const rowsI=[['發布時間：'+(d0?`${d0.getUTCFullYear()-1911} 年 ${d0.getUTCMonth()+1} 月 ${d0.getUTCDate()} 日 ${p2(d0.getUTCHours())}${p2(d0.getUTCMinutes())} 時(L)`:'—')],['預報有效時間：自 '+md(a)+' 至 '+md(z)+' 止（'+$('#icao').value+'）'],['準確率：'+R.score.toFixed(1)+'　（100 − '+TT+' 格 × 0.15）'],['審核員：　　　　　　　　預報員：']];
+ let yy=H0;rowsI.forEach((r,i)=>{s+=Rt(X,yy,IW,26,'#fff',G2)+tx(yy+18,r[0],i==2?'font-weight="bold" fill="#c00"':'');yy+=26});
+ s+=Rt(X,yy,IW,24,BGL,G2)+T(X+IW/2,yy+17,'機 場 預 報 電 碼','font-weight="bold"');yy+=24;
+ for(;yy<Ht-1;yy+=18)s+=Ln(X,yy+18,X+IW,yy+18,GC)+(tl[(yy-(H0+104+24))/18]!=null&&yy>=H0+128?tx(yy+13,tl[(yy-(H0+128))/18],'font-size="10.5" font-family="Consolas,monospace"'):'');
+ s+=Rt(X,0,IW,Ht,'none',G2,1.6);
  $('#gr').innerHTML=s+'</svg>'}
 async function expPNG(){const dl=await getDL();if(!dl){alert('此環境不支援下載');return}
  const svg=$('#gr svg'),w=+svg.getAttribute('width'),h=+svg.getAttribute('height'),img=new Image();
